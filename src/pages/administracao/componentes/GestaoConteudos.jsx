@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Search } from 'lucide-react'
 import {
   atualizarCurso,
   cadastrarCurso,
@@ -23,6 +24,7 @@ import {
 import { listarProfessores } from '../servicos/gerenciarProfessores.js'
 import ConfirmacaoGestao from './ConfirmacaoGestao.jsx'
 import EditorConteudo from './conteudos/EditorConteudo.jsx'
+import FiltroDisciplinas from './conteudos/FiltroDisciplinas.jsx'
 import { configuracoes } from './conteudos/configuracoes.js'
 import '../estilos/gestao.css'
 import '../estilos/geral.css'
@@ -41,7 +43,9 @@ export default function GestaoConteudos({
   const configuracao = configuracoes[dominio]
   const [busca, mudarBusca] = useState('')
   const [cursoFiltro, mudarCursoFiltro] = useState('todos')
+  const [tipoFiltro, mudarTipoFiltro] = useState('todos')
   const [editor, mudarEditor] = useState(null)
+  const [novaDisciplinaCurso, mudarNovaDisciplinaCurso] = useState(null)
   const [exclusao, mudarExclusao] = useState(null)
   const [mensagem, mudarMensagem] = useState('')
   const [professores, mudarProfessores] = useState([])
@@ -101,13 +105,14 @@ export default function GestaoConteudos({
           mudarDisciplinasApi(listaDisciplinas)
           mudarRegistrosApi(listaDisciplinas)
         } else if (dominio === 'projetos') {
-          const [listaProjetos, listaCursos] = await Promise.all([
+          const [listaProjetos, listaCursos, listaProfs] = await Promise.all([
             listarProjetos(token, sinal),
             listarCursos(sinal, token)
               .then((lista) =>
                 lista.filter((item) => !cursoId || String(item.id) === String(cursoId)),
               )
               .catch(() => []),
+            listarProfessores(token, sinal).catch(() => []),
           ])
           const listasDisciplinas = await Promise.all(
             listaCursos.map((item) =>
@@ -115,6 +120,12 @@ export default function GestaoConteudos({
             ),
           )
           const mapaCursos = new Map(listaCursos.map((c) => [String(c.id), c]))
+          const mapaProfessores = new Map(
+            (Array.isArray(listaProfs) ? listaProfs : []).map((prof) => [
+              String(prof.id),
+              prof.nome || prof.usuario?.nome || '',
+            ]),
+          )
           const ROTULOS_TIPO_GESTAO = {
             TCC: 'TCC',
             PROJETO_INTEGRADOR: 'Projeto Integrador',
@@ -122,19 +133,71 @@ export default function GestaoConteudos({
             PROJETO_EXTENSAO: 'Extensão',
             OUTROS: 'Outros',
           }
+          const ROTULOS_STATUS_GESTAO = {
+            EM_ANALISE: { rotulo: 'Aguardando orientador', classe: 'aguardando-orientador' },
+            APROVADO: { rotulo: 'Aprovado pelo orientador', classe: 'aprovado-pelo-orientador' },
+            ANALISE_PUBLICACAO: {
+              rotulo: 'Aguardando coordenação',
+              classe: 'aguardando-coordenação',
+            },
+            PUBLICADO: { rotulo: 'Aprovado e publicado', classe: 'aprovado' },
+            RECUSADO: { rotulo: 'Recusado pelo orientador', classe: 'recusado-pelo-orientador' },
+            RECUSADO_PUBLICACAO: { rotulo: 'Publicação recusada', classe: 'publicação-recusada' },
+            REVISAO: { rotulo: 'Precisa de revisão', classe: 'em-análise' },
+          }
+          const formatarDataCurta = (iso) => {
+            if (!iso) return ''
+            const data = new Date(String(iso).includes('T') ? iso : `${iso}T12:00:00`)
+            return Number.isNaN(data.getTime()) ? String(iso) : data.toLocaleDateString('pt-BR')
+          }
           const mapeados = (Array.isArray(listaProjetos) ? listaProjetos : []).map((p) => {
             const infoCurso = mapaCursos.get(String(p.cursoId))
             const tipoBruto = p.tipoProjeto || p.tipo || ''
+            const statusBruto = p.statusProjeto || p.status || ''
+            const infoStatus = ROTULOS_STATUS_GESTAO[statusBruto]
+            const listaProfsProjeto = Array.isArray(p.professores) ? p.professores : []
+            const orientadorObj =
+              listaProfsProjeto.find((prof) => prof.papel === 'ORIENTADOR') || listaProfsProjeto[0]
+            const orientadorNome = orientadorObj
+              ? mapaProfessores.get(String(orientadorObj.professorId ?? orientadorObj.id)) ||
+                orientadorObj.nome ||
+                ''
+              : ''
+            const autoresNomes = (Array.isArray(p.autores) ? p.autores : [])
+              .map((a) => a?.nome || a?.email)
+              .filter(Boolean)
+              .join(', ')
+            const inicioFmt = formatarDataCurta(p.dataInicio)
+            const fimFmt = formatarDataCurta(p.dataFim)
+            const periodo =
+              inicioFmt && fimFmt ? `${inicioFmt} – ${fimFmt}` : inicioFmt || fimFmt || ''
             return {
               ...p,
               identificador: String(p.id),
+              cursoId: String(p.cursoId ?? ''),
+              disciplinaIds: Array.isArray(p.disciplinaIds)
+                ? p.disciplinaIds.map(String)
+                : Array.isArray(p.disciplinas)
+                  ? p.disciplinas.map((d) => String(d.id ?? d))
+                  : [],
+              professorIds: listaProfsProjeto
+                .map((prof) => String(prof.professorId ?? prof.id ?? ''))
+                .filter(Boolean),
+              alunoIds: [],
               curso:
                 infoCurso?.sigla ||
                 infoCurso?.acronimo ||
                 infoCurso?.nome ||
                 (p.cursoId ? `Curso ${p.cursoId}` : ''),
+              cursoCampus: infoCurso?.campus || infoCurso?.campusNome || '',
+              orientadorNome,
+              autoresNomes,
+              periodo,
+              totalDocumentos: Array.isArray(p.documentos) ? p.documentos.length : 0,
               tipo: ROTULOS_TIPO_GESTAO[tipoBruto] || tipoBruto,
-              status: p.statusProjeto || p.status || '',
+              status: statusBruto,
+              statusRotulo: infoStatus?.rotulo || statusBruto,
+              statusClasse: infoStatus?.classe || statusBruto.toLowerCase().replace(/\s+/g, '-'),
             }
           })
           mudarCursosApi(listaCursos)
@@ -197,12 +260,15 @@ export default function GestaoConteudos({
   const itensPermitidos = itensAtuais.filter(doCurso)
   const resultados = itensPermitidos.filter(
     (item) =>
-      `${item.nome} ${item.codigo || ''} ${item.sigla || item.curso || ''}`
+      `${item.nome} ${item.codigo || ''} ${item.sigla || item.curso || ''} ${item.campus || item.cursoCampus || ''} ${item.autoresNomes || ''} ${item.orientadorNome || ''}`
         .toLocaleLowerCase('pt-BR')
         .includes(busca.trim().toLocaleLowerCase('pt-BR')) &&
       (dominio !== 'disciplinas' ||
         cursoFiltro === 'todos' ||
-        String(item.cursoId ?? '') === cursoFiltro),
+        String(item.cursoId ?? '') === cursoFiltro) &&
+      (dominio !== 'disciplinas' ||
+        tipoFiltro === 'todos' ||
+        (tipoFiltro === 'obrigatoria' ? Boolean(item.obrigatoria) : !item.obrigatoria)),
   )
   async function salvar(dados) {
     if (persistido) {
@@ -254,16 +320,61 @@ export default function GestaoConteudos({
           if (dados.id) await atualizarDisciplina(token, dados.id, payload)
           else await cadastrarDisciplina(token, payload)
         } else if (dominio === 'projetos') {
+          const mapaTipoProjeto = {
+            TCC: 'TCC',
+            'Projeto integrador': 'PROJETO_INTEGRADOR',
+            'Projeto Integrador': 'PROJETO_INTEGRADOR',
+            Pesquisa: 'PROJETO_PESQUISA',
+            Extensão: 'PROJETO_EXTENSAO',
+            PROJETO_INTEGRADOR: 'PROJETO_INTEGRADOR',
+            PROJETO_PESQUISA: 'PROJETO_PESQUISA',
+            PROJETO_EXTENSAO: 'PROJETO_EXTENSAO',
+          }
           const cursoSelecionado = cursosDisponiveis.find(
             (c) => String(c.id) === String(dados.cursoId || cursoId),
           )
+          const hojeIso = new Date().toISOString().slice(0, 10)
+          const fimPadrao = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
+          const professoresPayload = (Array.isArray(dados.professorIds) && dados.professorIds.length > 0
+            ? dados.professorIds.map((idProf, idx) => ({
+                professorId: Number(idProf),
+                papel: idx === 0 ? 'ORIENTADOR' : 'PARTICIPANTE',
+              }))
+            : Array.isArray(dados.professores) && dados.professores.length > 0
+              ? dados.professores
+              : [])
+          const autoresSelecionados = (Array.isArray(dados.alunoIds) ? dados.alunoIds : [])
+            .map((idAluno) => alunos.find((a) => String(a.id) === String(idAluno)))
+            .filter(Boolean)
+            .map((a) => ({ nome: a.nome || 'Aluno', email: a.email || 'aluno@portal.ifrn.edu.br' }))
+          const autoresPayload =
+            autoresSelecionados.length > 0
+              ? autoresSelecionados
+              : Array.isArray(dados.autores) && dados.autores.length > 0
+                ? dados.autores.map((a) => ({
+                    nome: a.nome || 'Aluno',
+                    email: a.email || 'aluno@portal.ifrn.edu.br',
+                  }))
+                : [{ nome: 'Aluno Participante', email: 'pjpedro152@gmail.com' }]
+          const disciplinaIdsPayload =
+            Array.isArray(dados.disciplinaIds) && dados.disciplinaIds.length > 0
+              ? dados.disciplinaIds.map(Number)
+              : disciplinasDisponiveis.length > 0
+                ? [Number(disciplinasDisponiveis[0].id)]
+                : [1]
           const payload = {
             nome: dados.nome,
             resumo: dados.resumo || dados.descricao || '',
             descricao: dados.descricao || dados.resumo || '',
-            tipoProjeto: dados.tipoProjeto || dados.tipo || 'TCC',
+            tipoProjeto: mapaTipoProjeto[dados.tipo] || dados.tipoProjeto || 'TCC',
             cursoId: Number(cursoId || dados.cursoId || cursoSelecionado?.id),
             campusId: Number(cursoSelecionado?.campusId || 1),
+            dataInicio: dados.dataInicio || hojeIso,
+            dataFim: dados.dataFim || fimPadrao,
+            disciplinaIds: disciplinaIdsPayload,
+            professores: professoresPayload,
+            autores: autoresPayload,
+            documentos: Array.isArray(dados.documentos) ? dados.documentos : [],
           }
           if (dados.id) await atualizarProjeto(dados.id, payload, token)
           else await cadastrarProjeto(payload, token)
@@ -279,6 +390,28 @@ export default function GestaoConteudos({
         mudarSalvando(false)
       }
       return
+    }
+  }
+  async function salvarDisciplinaNoCurso(cursoAlvo, dados) {
+    mudarSalvando(true)
+    mudarMensagem('')
+    try {
+      await cadastrarDisciplina(token, {
+        cursoId: Number(cursoAlvo.id),
+        nome: dados.nome,
+        codigo: dados.codigo,
+        cargaHoraria: Number(dados.cargaHoraria),
+        semestre: dados.semestre,
+        descricao: dados.descricao,
+        obrigatoria: dados.obrigatoria === 'true' || dados.obrigatoria === true,
+      })
+      await carregarPersistidos()
+      mudarNovaDisciplinaCurso(null)
+      mudarMensagem(`Matéria cadastrada em ${cursoAlvo.nome} com sucesso.`)
+    } catch (falha) {
+      mudarMensagem(falha.message || 'Não foi possível cadastrar a matéria neste curso.')
+    } finally {
+      mudarSalvando(false)
     }
   }
   function renderizarEditor(registro) {
@@ -312,7 +445,7 @@ export default function GestaoConteudos({
         item={itemEditor}
         configuracao={configuracao}
         curso={curso}
-        cursoId={cursoId}
+        cursoId={registro?.cursoId || cursoId}
         bloquearCurso={Boolean(cursoId)}
         dominio={dominio}
         professores={professores}
@@ -369,7 +502,17 @@ export default function GestaoConteudos({
             <button
               className="botao-primario"
               onClick={() => {
-                mudarEditor((atual) => (atual?.novo ? null : { novo: true }))
+                mudarEditor((atual) =>
+                  atual?.novo
+                    ? null
+                    : {
+                        novo: true,
+                        ...(dominio === 'disciplinas' && cursoFiltro !== 'todos'
+                          ? { cursoId: cursoFiltro }
+                          : {}),
+                      },
+                )
+                mudarNovaDisciplinaCurso(null)
                 mudarExclusao(null)
                 mudarMensagem('')
               }}
@@ -444,47 +587,61 @@ export default function GestaoConteudos({
         </section>
       )}
       <section className="painel-secao">
-        <div className="gestao-lista-filtros">
-          <label className="gestao-busca">
-            Buscar {configuracao.singular}
-            <input
-              type="search"
-              placeholder={dominio === 'disciplinas' ? 'Nome ou código' : 'Nome ou curso'}
-              value={busca}
-              onChange={(e) => mudarBusca(e.target.value)}
-            />
-          </label>
-          {dominio === 'disciplinas' && !restritoAoCurso && !cursoId && (
-            <div
-              className="gestao-filtro-cursos"
-              role="group"
-              aria-label="Filtrar disciplinas por curso"
-            >
-              <button
-                type="button"
-                aria-pressed={cursoFiltro === 'todos'}
-                onClick={() => mudarCursoFiltro('todos')}
+        {dominio === 'disciplinas' ? (
+          <FiltroDisciplinas
+            busca={busca}
+            aoMudarBusca={mudarBusca}
+            cursoFiltro={cursoFiltro}
+            aoMudarCursoFiltro={mudarCursoFiltro}
+            tipoFiltro={tipoFiltro}
+            aoMudarTipoFiltro={mudarTipoFiltro}
+            cursosDisponiveis={cursosDisponiveis}
+            itensPermitidos={itensPermitidos}
+            totalFiltrado={resultados.length}
+            mostrarFiltroCurso={!restritoAoCurso && !cursoId}
+          />
+        ) : (
+          <div className="filtro-disciplinas" role="search" aria-label={`Filtrar ${configuracao.titulo}`}>
+            <div className="filtro-disciplinas__rodape">
+              <div
+                className="filtro-disciplinas__campo filtro-disciplinas__campo--busca"
+                style={{ flex: '1 1 280px', maxWidth: '460px' }}
               >
-                Todas <span>{itensPermitidos.length}</span>
-              </button>
-              {cursosDisponiveis.map((cursoItem) => {
-                const total = itensPermitidos.filter(
-                  (item) => String(item.cursoId ?? '') === String(cursoItem.id),
-                ).length
-                return (
+                <label htmlFor={`busca-${dominio}`}>Buscar {configuracao.singular}</label>
+                <div className="filtro-disciplinas__input-wrap">
+                  <Search className="filtro-disciplinas__icone" size={16} aria-hidden="true" />
+                  <input
+                    id={`busca-${dominio}`}
+                    type="search"
+                    placeholder={
+                      dominio === 'projetos'
+                        ? 'Título, curso, autor ou orientador'
+                        : 'Nome, sigla ou campus'
+                    }
+                    value={busca}
+                    onChange={(e) => mudarBusca(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="filtro-disciplinas__resumo">
+                <span className="filtro-disciplinas__total">
+                  {resultados.length === itensPermitidos.length
+                    ? `${resultados.length} ${resultados.length === 1 ? configuracao.singular : configuracao.titulo.toLocaleLowerCase('pt-BR')}`
+                    : `${resultados.length} de ${itensPermitidos.length} ${configuracao.titulo.toLocaleLowerCase('pt-BR')}`}
+                </span>
+                {busca.trim() && (
                   <button
                     type="button"
-                    key={cursoItem.id}
-                    aria-pressed={cursoFiltro === String(cursoItem.id)}
-                    onClick={() => mudarCursoFiltro(String(cursoItem.id))}
+                    className="filtro-disciplinas__limpar"
+                    onClick={() => mudarBusca('')}
                   >
-                    {cursoItem.sigla || cursoItem.acronimo || cursoItem.nome} <span>{total}</span>
+                    Limpar busca
                   </button>
-                )
-              })}
+                )}
+              </div>
             </div>
-          )}
-        </div>
+          </div>
+        )}
         <div
           className="tabela-submissoes"
           role="region"
@@ -513,9 +670,12 @@ export default function GestaoConteudos({
                   </>
                 ) : (
                   <>
-                    <th scope="col">{dominio === 'disciplinas' ? 'Matéria' : 'Projeto'}</th>
-                    <th scope="col">{dominio === 'disciplinas' ? 'Código' : 'Tipo'}</th>
-                    <th scope="col">{dominio === 'disciplinas' ? 'Semestre' : 'Status'}</th>
+                    <th scope="col">Projeto</th>
+                    <th scope="col">Curso</th>
+                    <th scope="col">Orientador</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Período</th>
+                    <th scope="col">Situação</th>
                   </>
                 )}
                 <th scope="col">Ações</th>
@@ -527,10 +687,14 @@ export default function GestaoConteudos({
                 const expandidoId = `gestao-expansao-${dominio}-${chaveItem}`
                 const editando =
                   editor && !editor.novo && String(editor.identificador || editor.id) === chaveItem
+                const adicionandoDisciplina =
+                  dominio === 'cursos' &&
+                  novaDisciplinaCurso &&
+                  String(novaDisciplinaCurso.identificador || novaDisciplinaCurso.id) === chaveItem
                 const confirmando =
                   exclusao && String(exclusao.identificador || exclusao.id) === chaveItem
                 const tituloExclusao = `titulo-excluir-${dominio}-${chaveItem.replace(/[^a-z0-9_-]/gi, '-')}`
-                const colunasTabela = dominio === 'cursos' ? 7 : dominio === 'disciplinas' ? 6 : 4
+                const colunasTabela = dominio === 'cursos' ? 7 : dominio === 'disciplinas' ? 6 : 7
                 return (
                   <Fragment key={chaveItem}>
                     <tr>
@@ -540,15 +704,27 @@ export default function GestaoConteudos({
                             <span className="gestao-codigo">{item.codigo || '—'}</span>
                             <span>{item.nome}</span>
                           </>
+                        ) : dominio === 'cursos' ? (
+                          <>
+                            {item.nome}
+                            <span>
+                              {[item.sigla || item.acronimo, item.campus]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          </>
                         ) : (
                           <>
                             {item.nome}
                             <span>
-                              {dominio === 'cursos'
-                                ? [item.sigla || item.acronimo, item.campus]
-                                    .filter(Boolean)
-                                    .join(' · ')
-                                : item.sigla || item.curso}
+                              {[
+                                item.autoresNomes,
+                                item.totalDocumentos > 0
+                                  ? `${item.totalDocumentos} ${item.totalDocumentos === 1 ? 'anexo' : 'anexos'}`
+                                  : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ') || item.resumo?.slice(0, 80) || '—'}
                             </span>
                           </>
                         )}
@@ -578,21 +754,46 @@ export default function GestaoConteudos({
                         </>
                       ) : (
                         <>
-                          <td>{item.codigo || item.tipo || '—'}</td>
                           <td>
-                            {item.semestreNumero
-                              ? `${item.semestreNumero}º semestre`
-                              : item.status || '—'}
+                            {[item.curso, item.cursoCampus].filter(Boolean).join(' · ') || '—'}
+                          </td>
+                          <td>{item.orientadorNome || '—'}</td>
+                          <td>{item.tipo || '—'}</td>
+                          <td>{item.periodo || '—'}</td>
+                          <td>
+                            {item.statusRotulo ? (
+                              <span className={`status status--${item.statusClasse}`}>
+                                {item.statusRotulo}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
                           </td>
                         </>
                       )}
                       <td>
                         <div className="gestao-acoes">
+                          {dominio === 'cursos' && !somenteEdicao && (
+                            <button
+                              type="button"
+                              aria-expanded={Boolean(adicionandoDisciplina)}
+                              aria-controls={expandidoId}
+                              onClick={() => {
+                                mudarNovaDisciplinaCurso(adicionandoDisciplina ? null : item)
+                                mudarEditor(null)
+                                mudarExclusao(null)
+                                mudarMensagem('')
+                              }}
+                            >
+                              + Matéria<span className="somente-leitores"> em {item.nome}</span>
+                            </button>
+                          )}
                           <button
                             aria-expanded={Boolean(editando)}
                             aria-controls={expandidoId}
                             onClick={() => {
                               mudarEditor(editando ? null : item)
+                              mudarNovaDisciplinaCurso(null)
                               mudarExclusao(null)
                               mudarMensagem('')
                             }}
@@ -607,6 +808,7 @@ export default function GestaoConteudos({
                               onClick={() => {
                                 mudarExclusao(confirmando ? null : item)
                                 mudarEditor(null)
+                                mudarNovaDisciplinaCurso(null)
                               }}
                             >
                               Remover<span className="somente-leitores"> {item.nome}</span>
@@ -615,6 +817,30 @@ export default function GestaoConteudos({
                         </div>
                       </td>
                     </tr>
+                    {adicionandoDisciplina && (
+                      <tr className="gestao-linha-expandida">
+                        <td colSpan={colunasTabela} id={expandidoId}>
+                          <EditorConteudo
+                            key={`nova-disciplina-${chaveItem}`}
+                            item={null}
+                            configuracao={configuracoes.disciplinas}
+                            curso={item}
+                            cursoId={item.id}
+                            bloquearCurso
+                            dominio="disciplinas"
+                            professores={professores}
+                            alunos={alunos}
+                            cursos={cursosDisponiveis}
+                            disciplinas={disciplinasDisponiveis}
+                            campus={campus}
+                            areas={areas}
+                            salvando={salvando}
+                            aoSalvar={(dados) => salvarDisciplinaNoCurso(item, dados)}
+                            aoCancelar={() => mudarNovaDisciplinaCurso(null)}
+                          />
+                        </td>
+                      </tr>
+                    )}
                     {editando && (
                       <tr className="gestao-linha-expandida">
                         <td colSpan={colunasTabela} id={expandidoId}>

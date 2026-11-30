@@ -25,6 +25,7 @@ export function lerRota() {
     return 'acesso'
   if (['professor', 'professor/feed', 'professor/painel'].includes(caminho)) return 'professor'
   if (caminho === 'professor/perfil') return caminho
+  if (caminho.startsWith('aluno/submissao/')) return caminho
   if (caminho === 'administracao' || caminho.startsWith('administracao/')) return caminho
   if (caminho.startsWith('professor/submissao/')) return caminho
   if (caminho === 'coordenacao' || caminho.startsWith('coordenacao/')) return caminho
@@ -43,7 +44,7 @@ export function retornoAutenticado(tipoUsuario) {
       : tipoUsuario === 'COORDENADOR'
         ? /^coordenacao\/(painel|curso|disciplinas|professores|projetos|submissoes|perfil|submissao\/[a-zA-Z0-9_-]+)$/
         : tipoUsuario === 'ALUNO'
-          ? /^(aluno\/(painel|perfil)|submeter)$/
+          ? /^(aluno\/(painel|perfil|submissao\/[a-zA-Z0-9_-]+)|submeter)$/
           : /^professor\/(feed|perfil|submissao\/[a-zA-Z0-9_-]+)$|^submeter$/
   return retorno && permitido.test(retorno)
     ? retorno

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { formatarRotuloCurso } from '@/shared/utils/formatarRotuloCurso.js'
 import { explicacoesCampos, gruposFormulario } from './configuracoes.js'
+import SeletorCursoPesquisavel from './SeletorCursoPesquisavel.jsx'
 
 export default function EditorConteudo({
   item,
@@ -24,6 +26,11 @@ export default function EditorConteudo({
       configuracao.campos.map(([chave, , opcoes]) => {
         if (item?.[chave] !== undefined && item?.[chave] !== null) return [chave, item[chave]]
         if (['alunos', 'disciplinas', 'professores'].includes(opcoes)) return [chave, []]
+        if (opcoes === 'date') {
+          const hoje = new Date()
+          if (chave === 'dataFim') hoje.setDate(hoje.getDate() + 30)
+          return [chave, hoje.toISOString().slice(0, 10)]
+        }
         if (chave === 'cursoId') return [chave, String(curso?.id || cursoId || '')]
         if (chave === 'coordenadorId') return [chave, '']
         if (chave === 'obrigatoria') return [chave, item?.[chave] === false ? 'false' : 'true']
@@ -106,16 +113,18 @@ export default function EditorConteudo({
         )}
         {dominio !== 'cursos' && (
           <span>
-            {cursos.find(
-              (itemCurso) =>
-                String(
-                  ['disciplinas', 'projetos'].includes(dominio)
-                    ? itemCurso.id
-                    : itemCurso.identificador || itemCurso.id,
-                ) === String(dados.cursoId) ||
-                (dominio === 'projetos' &&
-                  String(itemCurso.identificador) === String(dados.identificadorCurso)),
-            )?.nome || 'Curso ainda não selecionado'}
+            {formatarRotuloCurso(
+              cursos.find(
+                (itemCurso) =>
+                  String(
+                    ['disciplinas', 'projetos'].includes(dominio)
+                      ? itemCurso.id
+                      : itemCurso.identificador || itemCurso.id,
+                  ) === String(dados.cursoId) ||
+                  (dominio === 'projetos' &&
+                    String(itemCurso.identificador) === String(dados.identificadorCurso)),
+              ),
+            ) || 'Curso ainda não selecionado'}
           </span>
         )}
         {dominio === 'projetos' && (
@@ -186,36 +195,24 @@ export default function EditorConteudo({
                         ))}
                       </select>
                     ) : opcoes === 'cursos' ? (
-                      <select
+                      <SeletorCursoPesquisavel
                         id={idCampo}
-                        aria-describedby={idAjuda}
+                        ariaDescribedBy={idAjuda}
                         required
                         value={dados[chave]}
                         disabled={chave === 'cursoId' && bloquearCurso}
-                        onChange={(e) =>
+                        cursos={cursos}
+                        dominio={dominio}
+                        aoAlterar={(novoValor) =>
                           mudarDados({
                             ...dados,
-                            [chave]: e.target.value,
+                            [chave]: novoValor,
                             ...(chave === 'cursoId' && dominio === 'projetos'
                               ? { alunoIds: [], disciplinaIds: [] }
                               : {}),
                           })
                         }
-                      >
-                        <option value="">Selecione um curso</option>
-                        {cursos.map((itemCurso) => (
-                          <option
-                            key={itemCurso.id || itemCurso.identificador}
-                            value={String(
-                              ['disciplinas', 'projetos'].includes(dominio)
-                                ? itemCurso.id
-                                : itemCurso.identificador || itemCurso.id,
-                            )}
-                          >
-                            {itemCurso.nome} · {itemCurso.sigla}
-                          </option>
-                        ))}
-                      </select>
+                      />
                     ) : ['alunos', 'disciplinas', 'professores'].includes(opcoes) ? (
                       <>
                         <select
@@ -358,13 +355,15 @@ export default function EditorConteudo({
                         aria-describedby={idAjuda}
                         required={opcoes !== 'optional'}
                         type={
-                          [
-                            'cargaHoraria',
-                            'disciplinasObrigatorias',
-                            'disciplinasOptativas',
-                          ].includes(chave)
-                            ? 'number'
-                            : 'text'
+                          opcoes === 'date'
+                            ? 'date'
+                            : [
+                                'cargaHoraria',
+                                'disciplinasObrigatorias',
+                                'disciplinasOptativas',
+                              ].includes(chave)
+                              ? 'number'
+                              : 'text'
                         }
                         min={
                           [

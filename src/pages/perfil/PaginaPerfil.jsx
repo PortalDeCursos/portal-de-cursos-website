@@ -5,6 +5,7 @@ import { atualizarMeuPerfilProfessor } from '@/api/professores.js'
 import { atualizarMeuPerfilCoordenador } from '@/api/coordenadores.js'
 import { atualizarMeuUsuario } from '@/api/usuarios.js'
 import { enderecoPrivado } from '../../app/rotas.js'
+import SeletorCursoPesquisavel from '@/shared/componentes/SeletorCursoPesquisavel.jsx'
 import FotoPerfil from './FotoPerfil.jsx'
 import './perfil.css'
 
@@ -23,11 +24,15 @@ export default function PaginaPerfil({ usuario, tipoUsuario, token, aoSalvar, de
   const [senha, mudarSenha] = useState('')
   const [titulacao, mudarTitulacao] = useState(usuario.titulacao || '')
   const [descricao, mudarDescricao] = useState(usuario.descricao || '')
-  const [cursoId, mudarCursoId] = useState('')
+  const [cursoId, mudarCursoId] = useState(String(usuario.cursoId || ''))
   const [cursos, mudarCursos] = useState([])
   const [erro, mudarErro] = useState('')
   const [mensagem, mudarMensagem] = useState('')
   const [salvando, mudarSalvando] = useState(false)
+
+  useEffect(() => {
+    if (usuario.cursoId) mudarCursoId(String(usuario.cursoId))
+  }, [usuario.cursoId])
 
   useEffect(() => {
     if (!coordenador) return
@@ -86,7 +91,7 @@ export default function PaginaPerfil({ usuario, tipoUsuario, token, aoSalvar, de
     mudarSenha('')
     mudarTitulacao(usuario.titulacao || '')
     mudarDescricao(usuario.descricao || '')
-    mudarCursoId('')
+    mudarCursoId(String(usuario.cursoId || ''))
     mudarErro('')
     mudarMensagem('Alterações descartadas.')
   }
@@ -122,18 +127,13 @@ export default function PaginaPerfil({ usuario, tipoUsuario, token, aoSalvar, de
             {coordenador ? (
               <label>
                 Curso da coordenação
-                <select
-                  value={cursoId}
-                  onChange={(evento) => mudarCursoId(evento.target.value)}
+                <SeletorCursoPesquisavel
+                  value={String(cursoId || '')}
+                  cursos={cursos}
                   required
-                >
-                  <option value="">Selecione o curso</option>
-                  {cursos.map((curso) => (
-                    <option key={curso.id} value={curso.id}>
-                      {curso.nome}
-                    </option>
-                  ))}
-                </select>
+                  placeholder="Selecione o curso"
+                  aoAlterar={mudarCursoId}
+                />
               </label>
             ) : (
               <label>

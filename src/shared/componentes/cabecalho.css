@@ -96,6 +96,36 @@
   background: rgba(255, 255, 255, 0.22);
 }
 
+.cabecalho.cabecalho--sobre-hero .cabecalho__tema {
+  padding: 4px;
+  border: 1px solid rgba(255, 255, 255, 0.48);
+  background: rgba(11, 31, 54, 0.86);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+.cabecalho.cabecalho--sobre-hero .cabecalho__opcao-tema {
+  width: 30px;
+  height: 30px;
+  color: #ffffff;
+}
+
+.cabecalho.cabecalho--sobre-hero .cabecalho__opcao-tema > svg {
+  width: 18px;
+  height: 18px;
+  stroke-width: 2.2;
+}
+
+.cabecalho.cabecalho--sobre-hero .cabecalho__opcao-tema[aria-pressed='true'] {
+  background: #ffffff;
+  color: #0b1f36;
+  box-shadow: none;
+}
+
+.cabecalho.cabecalho--sobre-hero .cabecalho__opcao-tema:hover:not([aria-pressed='true']) {
+  background: rgba(255, 255, 255, 0.2);
+  color: #ffffff;
+}
+
 .cabecalho.cabecalho--sobre-hero .cabecalho__icone-menu {
   color: #ffffff;
 }
