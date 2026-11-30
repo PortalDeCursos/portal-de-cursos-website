@@ -35,6 +35,7 @@ desktop.ini
 /scripts/
 .husky/
 .agents/
+skills-lock.json
 .gemini/
 *.md
 !tests/selenium/README.md
@@ -45,6 +46,7 @@ commitlint.config.*
 AGENTS.md
 docs/imagens/
 
+docs/imagens/
 
 # Preferências locais e anotações de integração
 /PENDENCIAS-INTEGRACAO.txt

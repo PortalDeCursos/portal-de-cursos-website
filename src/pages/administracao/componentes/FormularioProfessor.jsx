@@ -28,8 +28,10 @@ const SIGLAS_CAMPUS = {
 }
 
 function formatarRotuloCurso(curso) {
+  const sigla = curso.sigla || curso.acronimo
+  const campusNome = curso.campus || curso.campusNome
   return (
-    [curso.nome, curso.sigla, curso.campusNome, curso.campusAcronimo || SIGLAS_CAMPUS[curso.campusNome]]
+    [curso.nome, sigla, campusNome, curso.campusAcronimo || SIGLAS_CAMPUS[campusNome]]
       .filter(Boolean)
       .join(' · ') || `Curso ${curso.id}`
   )
@@ -44,6 +46,7 @@ export default function FormularioProfessor({
   cursosVinculados = [],
 }) {
   const [erroVinculo, mudarErroVinculo] = useState('')
+  const [buscaCurso, mudarBuscaCurso] = useState('')
   const [dados, mudarDados] = useState({
     nome: '',
     email: '',
@@ -179,6 +182,15 @@ export default function FormularioProfessor({
           ) : cursosVinculados.length ? (
             <label className="gestao-campo-largo">
               Cursos de atuação
+              <input
+                className="campo"
+                type="search"
+                placeholder="Buscar curso por nome, sigla ou campus…"
+                value={buscaCurso}
+                onChange={(e) => mudarBuscaCurso(e.target.value)}
+                disabled={ocupado}
+                aria-label="Filtrar cursos de atuação"
+              />
               <select
                 className="campo"
                 multiple
@@ -193,11 +205,18 @@ export default function FormularioProfessor({
                 disabled={ocupado}
                 aria-describedby="ajuda-cursos-professor"
               >
-                {cursosVinculados.map((curso) => (
-                  <option key={curso.id} value={String(curso.id)}>
-                    {formatarRotuloCurso(curso)}
-                  </option>
-                ))}
+                {cursosVinculados
+                  .filter((curso) => {
+                    const termo = buscaCurso.trim().toLocaleLowerCase('pt-BR')
+                    if (!termo) return true
+                    if (dados.cursoIds.includes(String(curso.id))) return true
+                    return formatarRotuloCurso(curso).toLocaleLowerCase('pt-BR').includes(termo)
+                  })
+                  .map((curso) => (
+                    <option key={curso.id} value={String(curso.id)}>
+                      {formatarRotuloCurso(curso)}
+                    </option>
+                  ))}
               </select>
               <small id="ajuda-cursos-professor" className="gestao-campo-ajuda">
                 Para coordenar, selecione somente um curso.

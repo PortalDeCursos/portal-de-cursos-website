@@ -67,6 +67,8 @@ export const configuracoes = {
       ['resumo', 'Resumo', 'optional'],
       ['descricao', 'Descrição', 'textarea'],
       ['tipo', 'Tipo de produção', ['TCC', 'Projeto integrador', 'Pesquisa', 'Extensão']],
+      ['dataInicio', 'Data de início', 'date'],
+      ['dataFim', 'Data de término', 'date'],
       ['cursoId', 'Curso', 'cursos'],
       ['professorIds', 'Professores orientadores', 'professores'],
       ['alunoIds', 'Alunos participantes', 'alunos'],
@@ -156,7 +158,7 @@ export const gruposFormulario = {
     {
       titulo: 'Sobre o projeto',
       descricao: 'Apresente o trabalho e sua área.',
-      campos: ['nome', 'tipo', 'resumo', 'descricao'],
+      campos: ['nome', 'tipo', 'dataInicio', 'dataFim', 'resumo', 'descricao'],
     },
     {
       titulo: 'Vínculo acadêmico',

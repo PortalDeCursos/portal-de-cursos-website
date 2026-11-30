@@ -1,0 +1,47 @@
+.coordenacao-vinculo {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  padding: clamp(2rem, 9vh, 6rem) clamp(1rem, 4vw, 4rem);
+}
+
+.coordenacao-vinculo__cartao {
+  box-sizing: border-box;
+  width: min(100%, 36rem);
+  padding: clamp(1.5rem, 5vw, 3.5rem);
+  border: 1px solid var(--borda-suave);
+  border-radius: 1rem;
+  background: var(--superficie);
+  text-align: center;
+}
+
+.coordenacao-vinculo__icone {
+  display: inline-grid;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  border-radius: 50%;
+  color: var(--azul);
+  background: color-mix(in srgb, var(--azul) 10%, var(--superficie));
+}
+
+.coordenacao-vinculo__cartao h1 {
+  margin: 1.5rem 0 0.75rem;
+  color: var(--titulo);
+  font-size: clamp(1.5rem, 3vw, 2rem);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.coordenacao-vinculo__cartao p {
+  margin: 0 auto 1.75rem;
+  max-width: 38ch;
+  color: var(--texto-suave);
+  line-height: 1.55;
+}
+
+.coordenacao-vinculo__cartao button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+}

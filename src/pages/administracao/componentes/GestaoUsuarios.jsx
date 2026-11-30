@@ -4,6 +4,7 @@ import { listarCursos } from '@/api/cursos.js'
 import { excluirAluno, listarAlunos } from '@/api/alunos.js'
 import { excluirCoordenador, listarCoordenadores } from '@/api/coordenadores.js'
 import { excluirProfessor, listarProfessores } from '../servicos/gerenciarProfessores.js'
+import SeletorCursoPesquisavel from '@/shared/componentes/SeletorCursoPesquisavel.jsx'
 import '../estilos/gestao.css'
 import '../estilos/usuarios.css'
 import '../estilos/geral.css'
@@ -33,14 +34,32 @@ export default function GestaoUsuarios({ token, emailAtual }) {
     Promise.all([
       listarUsuarios(token, controle.signal),
       listarProfessores(token, controle.signal).catch(() => []),
+      listarAlunos(token, {}, controle.signal).catch(() => []),
     ])
-      .then(([itens, professores]) => {
+      .then(([itens, professores, alunos]) => {
         if (!controle.signal.aborted) {
-          const cursosPorEmail = new Map(professores.map((p) => [p.email.toLowerCase(), p.cursoId]))
+          const cursosPorEmail = new Map()
+          const cursosPorUsuarioId = new Map()
+          for (const p of Array.isArray(professores) ? professores : []) {
+            const cId = p.cursoId ?? p.curso?.id ?? p.cursoIds?.[0]
+            if (!cId) continue
+            if (p.email) cursosPorEmail.set(p.email.toLowerCase(), cId)
+            if (p.usuario?.id != null) cursosPorUsuarioId.set(String(p.usuario.id), cId)
+          }
+          for (const a of Array.isArray(alunos) ? alunos : []) {
+            const cId = a.cursoId ?? a.curso?.id
+            if (!cId) continue
+            const emailAluno = a.usuario?.email || a.email
+            if (emailAluno) cursosPorEmail.set(emailAluno.toLowerCase(), cId)
+            if (a.usuario?.id != null) cursosPorUsuarioId.set(String(a.usuario.id), cId)
+          }
           const contas = Array.isArray(itens)
             ? itens.map((item) => ({
                 ...item,
-                cursoId: item.cursoId ?? cursosPorEmail.get(item.email?.toLowerCase()),
+                cursoId:
+                  item.cursoId ??
+                  cursosPorUsuarioId.get(String(item.id)) ??
+                  cursosPorEmail.get(item.email?.toLowerCase()),
               }))
             : null
           mudarConsulta(
@@ -196,16 +215,19 @@ export default function GestaoUsuarios({ token, emailAtual }) {
             </div>
             <label className="gestao-busca">
               Curso
-              <select value={curso} onChange={(evento) => mudarCurso(evento.target.value)}>
-                <option value="todos">Todos os cursos</option>
-                {cursos.map((cursoId) => (
-                  <option key={cursoId} value={String(cursoId)}>
-                    {cursosDados.find((item) => String(item.id) === String(cursoId))?.sigla ||
-                      cursosDados.find((item) => String(item.id) === String(cursoId))?.nome ||
-                      String(cursoId)}
-                  </option>
-                ))}
-              </select>
+              <SeletorCursoPesquisavel
+                value={curso}
+                opcaoTodos="Todos os cursos"
+                valorTodos="todos"
+                cursos={cursos.map(
+                  (idCurso) =>
+                    cursosDados.find((item) => String(item.id) === String(idCurso)) || {
+                      id: idCurso,
+                      nome: String(idCurso),
+                    },
+                )}
+                aoAlterar={mudarCurso}
+              />
             </label>
           </div>
           <div
@@ -239,11 +261,17 @@ export default function GestaoUsuarios({ token, emailAtual }) {
                       </span>
                     </td>
                     <td>
-                      {cursosDados.find(
-                        (cursoItem) => String(cursoItem.id) === String(item.cursoId),
-                      )?.sigla ||
-                        item.cursoId ||
-                        '—'}
+                      {(() => {
+                        const cursoInfo = cursosDados.find(
+                          (cursoItem) => String(cursoItem.id) === String(item.cursoId),
+                        )
+                        if (cursoInfo) {
+                          return [cursoInfo.sigla || cursoInfo.nome, cursoInfo.campus]
+                            .filter(Boolean)
+                            .join(' · ')
+                        }
+                        return item.cursoId || '—'
+                      })()}
                     </td>
                     {acessoDisponivel &&
                       (() => {

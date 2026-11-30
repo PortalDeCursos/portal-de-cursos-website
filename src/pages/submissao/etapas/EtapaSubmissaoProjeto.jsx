@@ -1,5 +1,7 @@
-import EditorRico from '@/shared/componentes/EditorRico.jsx'
+import { lazy, Suspense } from 'react'
 import { nomesTiposProjeto, tiposProjeto } from '../constantes.js'
+
+const EditorRico = lazy(() => import('@/shared/componentes/EditorRico.jsx'))
 
 export default function EtapaSubmissaoProjeto({ formulario, erros, alterar, erroDoCampo }) {
   return (
@@ -39,7 +41,6 @@ export default function EtapaSubmissaoProjeto({ formulario, erros, alterar, erro
           Título <span aria-hidden="true">*</span>
           <input
             data-testid="titulo-projeto-submissao"
-            maxLength={255}
             required
             aria-invalid={Boolean(erros.titulo)}
             aria-describedby={erroDoCampo('titulo')}
@@ -74,51 +75,59 @@ export default function EtapaSubmissaoProjeto({ formulario, erros, alterar, erro
             )}
           </label>
         ))}
-        <EditorRico
-          id="campo-resumo"
-          titulo="Resumo"
-          ajuda="Apresente o problema, a proposta e o contexto do projeto em até 500 caracteres."
-          placeholder="Ex.: O projeto busca resolver… Para isso, propõe…"
-          valor={formulario.resumo}
-          aoAlterar={(valor) => alterar('resumo', valor)}
-          erro={erros.resumo}
-          idErro={erroDoCampo('resumo')}
-          alturaMinima={110}
-          limite={500}
-        />
-        <EditorRico
-          id="campo-objetivos"
-          titulo="Objetivos e resultados"
-          ajuda="Use verbos de ação e indique o que será feito e qual resultado poderá ser observado."
-          placeholder="Ex.: Desenvolver…; avaliar…; entregar…"
-          valor={formulario.objetivos}
-          aoAlterar={(valor) => alterar('objetivos', valor)}
-          erro={erros.objetivos}
-          idErro={erroDoCampo('objetivos')}
-          alturaMinima={130}
-        />
-        {formulario.tipo && (
+        <Suspense
+          fallback={
+            <p className="formulario-submissao__campo-largo" role="status">
+              Carregando os campos de texto.
+            </p>
+          }
+        >
           <EditorRico
-            id="campo-informacoes-especificas"
-            obrigatorio={false}
-            titulo={tiposProjeto[formulario.tipo].campoEspecifico}
-            ajuda={
-              formulario.tipo === 'Extensão'
-                ? 'Indique o público atendido, as atividades, os parceiros e o impacto esperado.'
-                : formulario.tipo === 'Pesquisa'
-                  ? 'Descreva o método, a hipótese ou pergunta e como os resultados serão analisados.'
-                  : formulario.tipo === 'TCC'
-                    ? 'Explique o problema de pesquisa, a metodologia e os resultados esperados.'
-                    : 'Liste os requisitos principais, delimite o escopo e explique a solução proposta.'
-            }
-            placeholder="Organize as informações em tópicos ou parágrafos curtos."
-            valor={formulario.informacoesEspecificas}
-            aoAlterar={(valor) => alterar('informacoesEspecificas', valor)}
-            erro={erros.informacoesEspecificas}
-            idErro={erroDoCampo('informacoesEspecificas')}
+            id="campo-resumo"
+            titulo="Resumo"
+            ajuda="Apresente o problema, a proposta e o contexto do projeto em até 500 caracteres."
+            placeholder="Ex.: O projeto busca resolver… Para isso, propõe…"
+            valor={formulario.resumo}
+            aoAlterar={(valor) => alterar('resumo', valor)}
+            erro={erros.resumo}
+            idErro={erroDoCampo('resumo')}
+            alturaMinima={110}
+            limite={500}
+          />
+          <EditorRico
+            id="campo-objetivos"
+            titulo="Objetivos e resultados"
+            ajuda="Use verbos de ação e indique o que será feito e qual resultado poderá ser observado."
+            placeholder="Ex.: Desenvolver…; avaliar…; entregar…"
+            valor={formulario.objetivos}
+            aoAlterar={(valor) => alterar('objetivos', valor)}
+            erro={erros.objetivos}
+            idErro={erroDoCampo('objetivos')}
             alturaMinima={130}
           />
-        )}
+          {formulario.tipo && (
+            <EditorRico
+              id="campo-informacoes-especificas"
+              obrigatorio={false}
+              titulo={tiposProjeto[formulario.tipo].campoEspecifico}
+              ajuda={
+                formulario.tipo === 'Extensão'
+                  ? 'Indique o público atendido, as atividades, os parceiros e o impacto esperado.'
+                  : formulario.tipo === 'Pesquisa'
+                    ? 'Descreva o método, a hipótese ou pergunta e como os resultados serão analisados.'
+                    : formulario.tipo === 'TCC'
+                      ? 'Explique o problema de pesquisa, a metodologia e os resultados esperados.'
+                      : 'Liste os requisitos principais, delimite o escopo e explique a solução proposta.'
+              }
+              placeholder="Organize as informações em tópicos ou parágrafos curtos."
+              valor={formulario.informacoesEspecificas}
+              aoAlterar={(valor) => alterar('informacoesEspecificas', valor)}
+              erro={erros.informacoesEspecificas}
+              idErro={erroDoCampo('informacoesEspecificas')}
+              alturaMinima={130}
+            />
+          )}
+        </Suspense>
       </div>
     </section>
   )

@@ -1,3 +1,6 @@
+import { useState } from 'react'
+import { formatarRotuloCurso } from '@/shared/utils/formatarRotuloCurso.js'
+
 export default function EtapaSubmissaoIdentificacao({
   cursos,
   carregandoCadastros,
@@ -7,6 +10,16 @@ export default function EtapaSubmissaoIdentificacao({
   alterar,
   erroDoCampo,
 }) {
+  const [buscaCurso, mudarBuscaCurso] = useState('')
+  const cursosFiltrados = buscaCurso.trim()
+    ? cursos.filter(
+        (curso) =>
+          String(curso.id) === String(formulario.curso) ||
+          formatarRotuloCurso(curso)
+            .toLocaleLowerCase('pt-BR')
+            .includes(buscaCurso.trim().toLocaleLowerCase('pt-BR')),
+      )
+    : cursos
   return (
     <section className="formulario-submissao__secao" aria-labelledby="dados-identificacao">
       <div className="formulario-submissao__cabecalho">
@@ -54,6 +67,15 @@ export default function EtapaSubmissaoIdentificacao({
         </label>
         <label className="formulario-submissao__campo-largo">
           Curso <span aria-hidden="true">*</span>
+          {!autorSessao && (
+            <input
+              type="search"
+              placeholder="Buscar curso por nome, sigla ou campus…"
+              value={buscaCurso}
+              onChange={(e) => mudarBuscaCurso(e.target.value)}
+              aria-label="Filtrar cursos disponíveis"
+            />
+          )}
           <select
             data-testid="curso-submissao"
             required
@@ -69,10 +91,9 @@ export default function EtapaSubmissaoIdentificacao({
             <option value="">
               {carregandoCadastros ? 'Carregando cursos…' : 'Selecione o curso'}
             </option>
-            {cursos.map((curso) => (
+            {cursosFiltrados.map((curso) => (
               <option key={curso.id} value={String(curso.id)}>
-                {curso.nome}
-                {curso.sigla ? ` · ${curso.sigla}` : ''}
+                {formatarRotuloCurso(curso)}
               </option>
             ))}
           </select>

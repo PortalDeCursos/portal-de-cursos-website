@@ -1,0 +1,246 @@
+.seletor-curso-pesq {
+  position: relative;
+  width: 100%;
+  min-width: 0;
+}
+
+.seletor-curso-pesq__validacao {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  pointer-events: none;
+  width: 100%;
+  height: 100%;
+}
+
+.seletor-curso-pesq__trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 12px;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-campo, var(--raio-botao));
+  background: var(--fundo);
+  color: var(--titulo);
+  font-size: var(--texto-sm);
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color 140ms ease,
+    background-color 140ms ease;
+}
+
+.seletor-curso-pesq__trigger:hover:not(:disabled),
+.seletor-curso-pesq__trigger--aberto {
+  border-color: var(--azul);
+}
+
+.seletor-curso-pesq__trigger:focus-visible {
+  border-color: var(--azul);
+  outline: 2px solid var(--azul);
+  outline-offset: 1px;
+}
+
+.seletor-curso-pesq__trigger:disabled {
+  opacity: 0.65;
+  cursor: not-allowed;
+}
+
+.seletor-curso-pesq__trigger-texto {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.seletor-curso-pesq__trigger-texto strong {
+  font-weight: 600;
+  color: var(--titulo);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.seletor-curso-pesq__trigger-texto small {
+  color: var(--texto-suave);
+  font-size: var(--texto-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex-shrink: 0;
+}
+
+.seletor-curso-pesq__placeholder {
+  color: var(--texto-suave);
+}
+
+.seletor-curso-pesq__trigger-meta {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--texto-suave);
+}
+
+.seletor-curso-pesq__trigger-meta svg {
+  transition: transform 140ms ease;
+}
+
+.seletor-curso-pesq__trigger--aberto .seletor-curso-pesq__trigger-meta svg {
+  transform: rotate(180deg);
+}
+
+.seletor-curso-pesq__popover {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  z-index: 60;
+  width: min(100%, 520px);
+  min-width: min(300px, 100vw - 48px);
+  border: 1px solid var(--borda);
+  border-radius: var(--raio-cartao);
+  background: var(--superficie);
+  box-shadow: 0 16px 40px rgb(0 0 0 / 0.28);
+  overflow: hidden;
+}
+
+.seletor-curso-pesq__busca {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--borda-suave, var(--borda));
+  color: var(--texto-suave);
+}
+
+.seletor-curso-pesq__busca input {
+  flex: 1;
+  min-width: 0;
+  min-height: 0 !important;
+  height: auto !important;
+  padding: 0 !important;
+  border: 0 !important;
+  background: transparent !important;
+  color: var(--titulo);
+  font-size: var(--texto-sm);
+  outline: none !important;
+}
+
+.seletor-curso-pesq__limpar {
+  display: inline-grid;
+  place-items: center;
+  width: 24px;
+  height: 24px;
+  border: 0;
+  border-radius: var(--raio-pilula);
+  background: transparent;
+  color: var(--texto-suave);
+  cursor: pointer;
+}
+
+.seletor-curso-pesq__limpar:hover {
+  background: var(--suave);
+  color: var(--titulo);
+}
+
+.seletor-curso-pesq__lista {
+  max-height: 290px;
+  overflow-y: auto;
+  padding: 6px;
+  display: grid;
+  gap: 2px;
+}
+
+.seletor-curso-pesq__opcao {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  width: 100%;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--raio-botao);
+  background: transparent;
+  color: var(--titulo);
+  text-align: left;
+  cursor: pointer;
+  transition: background-color 120ms ease;
+}
+
+.seletor-curso-pesq__opcao:hover,
+.seletor-curso-pesq__opcao--ativa {
+  background: var(--suave);
+}
+
+.seletor-curso-pesq__opcao[aria-selected='true'] {
+  background: color-mix(in srgb, var(--azul) 14%, transparent);
+}
+
+.seletor-curso-pesq__opcao-info {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.seletor-curso-pesq__opcao-linha {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.seletor-curso-pesq__sigla {
+  flex: none;
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--suave);
+  color: var(--azul);
+  font-size: 0.72rem;
+  font-weight: 700;
+}
+
+.seletor-curso-pesq__opcao-info strong {
+  font-size: var(--texto-xs);
+  font-weight: 600;
+  color: var(--titulo);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seletor-curso-pesq__opcao-info small {
+  font-size: 0.75rem;
+  color: var(--texto-suave);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.seletor-curso-pesq__check {
+  display: inline-flex;
+  align-items: center;
+  flex: none;
+  color: var(--azul);
+}
+
+.seletor-curso-pesq__vazio {
+  margin: 0;
+  padding: 18px 12px;
+  text-align: center;
+  color: var(--texto-suave);
+  font-size: var(--texto-xs);
+}
+
+:root[data-tema='escuro'] .seletor-curso-pesq__trigger {
+  border-color: var(--borda-suave, var(--borda));
+  background: var(--suave);
+}
+
+:root[data-tema='escuro'] .seletor-curso-pesq__popover {
+  border-color: var(--borda-suave, var(--borda));
+  background: var(--superficie);
+}

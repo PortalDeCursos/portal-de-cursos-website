@@ -362,7 +362,10 @@
 }
 .gestao-acoes button,
 .tabela-submissoes button {
-  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 40px;
   cursor: pointer;
   border: 1px solid var(--borda);
   border-radius: var(--raio-botao);
@@ -371,6 +374,8 @@
   color: var(--titulo);
   font-size: var(--texto-xs);
   font-weight: 600;
+  line-height: 1.2;
+  vertical-align: middle;
   transition:
     background-color 140ms,
     border-color 140ms,
@@ -383,6 +388,7 @@
 }
 .gestao-acoes .botao-primario {
   background: var(--azul);
+  border-color: var(--azul);
   color: var(--texto-sobre-azul);
 }
 .gestao-formulario .gestao-acoes .botao-secundario {
@@ -440,13 +446,24 @@
   cursor: wait;
 }
 .gestao-aviso {
-  padding: 20px;
+  padding: 12px 16px;
   margin: 0;
+  border: 1px solid var(--borda-suave, var(--borda));
+  border-left: 3px solid var(--azul);
   border-radius: var(--raio-botao);
   background: var(--suave);
   color: var(--titulo);
   font-size: var(--texto-sm);
-  line-height: 1.7;
+  line-height: 1.55;
+}
+.tabela-submissoes tbody tr:not(.gestao-linha-expandida) {
+  transition: background-color 120ms ease;
+}
+.tabela-submissoes tbody tr:not(.gestao-linha-expandida):hover {
+  background: color-mix(in srgb, var(--azul) 5%, transparent);
+}
+.tabela-submissoes td {
+  font-variant-numeric: tabular-nums;
 }
 .gestao-nota {
   margin: 0;
