@@ -13,6 +13,7 @@ import {
 } from '@/api/coordenadores.js'
 import { designarCoordenador, listarCursos } from '@/api/cursos.js'
 import FormularioProfessor from './FormularioProfessor.jsx'
+import SeletorCursoPesquisavel from '@/shared/componentes/SeletorCursoPesquisavel.jsx'
 import ConfirmacaoGestao from './ConfirmacaoGestao.jsx'
 import '../estilos/gestao.css'
 import '../estilos/geral.css'
@@ -424,23 +425,18 @@ export default function GestaoProfessores({ token, cursoId }) {
                               </label>
                               <label>
                                 Curso
-                                <select
+                                <SeletorCursoPesquisavel
                                   value={formEdicao.cursoId}
-                                  onChange={(e) =>
+                                  disabled={Boolean(cursoId)}
+                                  cursos={listaCursos}
+                                  placeholder="Selecione um curso"
+                                  aoAlterar={(valor) =>
                                     mudarFormEdicao((atual) => ({
                                       ...atual,
-                                      cursoId: e.target.value,
+                                      cursoId: valor,
                                     }))
                                   }
-                                  disabled={Boolean(cursoId)}
-                                >
-                                  <option value="">Selecione um curso</option>
-                                  {listaCursos.map((c) => (
-                                    <option key={c.id} value={String(c.id)}>
-                                      {c.nome}
-                                    </option>
-                                  ))}
-                                </select>
+                                />
                               </label>
                               <label>
                                 Descrição

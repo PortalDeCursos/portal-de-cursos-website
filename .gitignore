@@ -35,6 +35,7 @@ desktop.ini
 /scripts/
 .husky/
 .agents/
+skills-lock.json
 .gemini/
 *.md
 !tests/selenium/README.md

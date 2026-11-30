@@ -39,6 +39,30 @@
   max-width: 56ch;
 }
 
+.tabela.tabela-projetos-aluno {
+  table-layout: fixed;
+}
+
+.tabela.tabela-projetos-aluno thead th:nth-child(1),
+.tabela.tabela-projetos-aluno tbody th:nth-child(1) {
+  width: 34%;
+}
+
+.tabela.tabela-projetos-aluno thead th:nth-child(2),
+.tabela.tabela-projetos-aluno tbody td:nth-child(2) {
+  width: 15%;
+}
+
+.tabela.tabela-projetos-aluno thead th:nth-child(3),
+.tabela.tabela-projetos-aluno tbody td:nth-child(3) {
+  width: 27%;
+}
+
+.tabela.tabela-projetos-aluno thead th:nth-child(4),
+.tabela.tabela-projetos-aluno tbody td:nth-child(4) {
+  width: 24%;
+}
+
 .tabela-projetos-aluno .status--recusado {
   background: var(--erro-suave);
   color: var(--erro);
@@ -51,9 +75,22 @@
   white-space: nowrap;
 }
 
+.tabela.tabela-projetos-aluno td.tabela-projetos-aluno__col-acao {
+  vertical-align: middle;
+}
+
+.tabela-projetos-aluno__col-acao .botao--pequeno {
+  display: inline-flex;
+  vertical-align: middle;
+  min-height: 36px;
+  padding: 6px 10px;
+  line-height: 1.2;
+}
+
 .painel-aluno__acao {
   display: inline-flex;
   align-items: center;
+  vertical-align: middle;
   gap: 6px;
   padding: 6px 10px;
   border: 0;
@@ -195,6 +232,15 @@
   }
   .tabela-projetos-aluno__col-acao {
     text-align: left;
+  }
+  .tabela.tabela-projetos-aluno td.tabela-projetos-aluno__col-acao {
+    white-space: normal;
+  }
+  .tabela-projetos-aluno__col-acao .botao--pequeno,
+  .tabela-projetos-aluno__col-acao .painel-aluno__acao {
+    display: flex;
+    width: fit-content;
+    margin-inline-start: auto;
   }
 }
 

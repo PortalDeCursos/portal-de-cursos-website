@@ -24,6 +24,24 @@ function submetidaAoOrientador(item, usuario) {
   return Boolean(nomeOrientador && nomeUsuario && nomeOrientador === nomeUsuario)
 }
 
+function submetidaAoAluno(item, usuario) {
+  const emailAluno = usuario?.email?.toLocaleLowerCase('pt-BR').trim() || ''
+  const nomeAluno = usuario?.nome?.toLocaleLowerCase('pt-BR').trim() || ''
+  if (!emailAluno && !nomeAluno) return false
+
+  return (
+    item?.autor?.toLocaleLowerCase('pt-BR').trim() === nomeAluno ||
+    item?.email?.toLocaleLowerCase('pt-BR').trim() === emailAluno ||
+    item?.autores?.some((autor) => {
+      if (typeof autor === 'string') return autor.toLocaleLowerCase('pt-BR').trim() === nomeAluno
+      return (
+        (emailAluno && autor?.email?.toLocaleLowerCase('pt-BR').trim() === emailAluno) ||
+        (nomeAluno && autor?.nome?.toLocaleLowerCase('pt-BR').trim() === nomeAluno)
+      )
+    })
+  )
+}
+
 function rotuloDoTipo(tipoDocumento) {
   if (!tipoDocumento) return 'PDF'
   const texto = String(tipoDocumento)
@@ -67,6 +85,7 @@ export default function PaginaVerSubmissao({
   aoDecidir,
   aoEditar,
   aoRemover,
+  somenteLeitura = false,
 }) {
   const [justificativa, mudarJustificativa] = useState('')
   const [erro, mudarErro] = useState('')
@@ -99,12 +118,19 @@ export default function PaginaVerSubmissao({
       'Publicação recusada': 'publicação-recusada',
       'Precisa de revisão': 'em-análise',
     }[status] || status.toLowerCase().replaceAll(' ', '-')
-  const volta = tipoUsuario === 'COORDENADOR' ? 'coordenacao/submissoes' : 'professor/feed'
+  const volta =
+    tipoUsuario === 'COORDENADOR'
+      ? 'coordenacao/submissoes'
+      : tipoUsuario === 'ALUNO'
+        ? 'aluno/painel'
+        : 'professor/feed'
   const visivel =
     item &&
     (tipoUsuario === 'COORDENADOR'
       ? submissaoDoCurso(item, cursoId)
-      : tipoUsuario === 'PROFESSOR' && submetidaAoOrientador(item, usuario))
+      : tipoUsuario === 'PROFESSOR'
+        ? submetidaAoOrientador(item, usuario)
+        : tipoUsuario === 'ALUNO' && submetidaAoAluno(item, usuario))
 
   if (!visivel) {
     return (
@@ -454,7 +480,7 @@ export default function PaginaVerSubmissao({
                 </button>
               </div>
             </div>
-          ) : tipoUsuario === 'COORDENADOR' ? (
+          ) : tipoUsuario === 'COORDENADOR' && !somenteLeitura ? (
             <div className="avaliacao-submissao pagina-detalhes-submissao__decisao">
               <span className="pagina-detalhes-submissao__indice">Gestão do curso</span>
               <h2>Editar ou remover</h2>

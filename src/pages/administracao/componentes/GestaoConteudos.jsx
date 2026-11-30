@@ -1,4 +1,5 @@
 import { Fragment, useCallback, useEffect, useState } from 'react'
+import { Search } from 'lucide-react'
 import {
   atualizarCurso,
   cadastrarCurso,
@@ -104,13 +105,14 @@ export default function GestaoConteudos({
           mudarDisciplinasApi(listaDisciplinas)
           mudarRegistrosApi(listaDisciplinas)
         } else if (dominio === 'projetos') {
-          const [listaProjetos, listaCursos] = await Promise.all([
+          const [listaProjetos, listaCursos, listaProfs] = await Promise.all([
             listarProjetos(token, sinal),
             listarCursos(sinal, token)
               .then((lista) =>
                 lista.filter((item) => !cursoId || String(item.id) === String(cursoId)),
               )
               .catch(() => []),
+            listarProfessores(token, sinal).catch(() => []),
           ])
           const listasDisciplinas = await Promise.all(
             listaCursos.map((item) =>
@@ -118,6 +120,12 @@ export default function GestaoConteudos({
             ),
           )
           const mapaCursos = new Map(listaCursos.map((c) => [String(c.id), c]))
+          const mapaProfessores = new Map(
+            (Array.isArray(listaProfs) ? listaProfs : []).map((prof) => [
+              String(prof.id),
+              prof.nome || prof.usuario?.nome || '',
+            ]),
+          )
           const ROTULOS_TIPO_GESTAO = {
             TCC: 'TCC',
             PROJETO_INTEGRADOR: 'Projeto Integrador',
@@ -125,19 +133,71 @@ export default function GestaoConteudos({
             PROJETO_EXTENSAO: 'Extensão',
             OUTROS: 'Outros',
           }
+          const ROTULOS_STATUS_GESTAO = {
+            EM_ANALISE: { rotulo: 'Aguardando orientador', classe: 'aguardando-orientador' },
+            APROVADO: { rotulo: 'Aprovado pelo orientador', classe: 'aprovado-pelo-orientador' },
+            ANALISE_PUBLICACAO: {
+              rotulo: 'Aguardando coordenação',
+              classe: 'aguardando-coordenação',
+            },
+            PUBLICADO: { rotulo: 'Aprovado e publicado', classe: 'aprovado' },
+            RECUSADO: { rotulo: 'Recusado pelo orientador', classe: 'recusado-pelo-orientador' },
+            RECUSADO_PUBLICACAO: { rotulo: 'Publicação recusada', classe: 'publicação-recusada' },
+            REVISAO: { rotulo: 'Precisa de revisão', classe: 'em-análise' },
+          }
+          const formatarDataCurta = (iso) => {
+            if (!iso) return ''
+            const data = new Date(String(iso).includes('T') ? iso : `${iso}T12:00:00`)
+            return Number.isNaN(data.getTime()) ? String(iso) : data.toLocaleDateString('pt-BR')
+          }
           const mapeados = (Array.isArray(listaProjetos) ? listaProjetos : []).map((p) => {
             const infoCurso = mapaCursos.get(String(p.cursoId))
             const tipoBruto = p.tipoProjeto || p.tipo || ''
+            const statusBruto = p.statusProjeto || p.status || ''
+            const infoStatus = ROTULOS_STATUS_GESTAO[statusBruto]
+            const listaProfsProjeto = Array.isArray(p.professores) ? p.professores : []
+            const orientadorObj =
+              listaProfsProjeto.find((prof) => prof.papel === 'ORIENTADOR') || listaProfsProjeto[0]
+            const orientadorNome = orientadorObj
+              ? mapaProfessores.get(String(orientadorObj.professorId ?? orientadorObj.id)) ||
+                orientadorObj.nome ||
+                ''
+              : ''
+            const autoresNomes = (Array.isArray(p.autores) ? p.autores : [])
+              .map((a) => a?.nome || a?.email)
+              .filter(Boolean)
+              .join(', ')
+            const inicioFmt = formatarDataCurta(p.dataInicio)
+            const fimFmt = formatarDataCurta(p.dataFim)
+            const periodo =
+              inicioFmt && fimFmt ? `${inicioFmt} – ${fimFmt}` : inicioFmt || fimFmt || ''
             return {
               ...p,
               identificador: String(p.id),
+              cursoId: String(p.cursoId ?? ''),
+              disciplinaIds: Array.isArray(p.disciplinaIds)
+                ? p.disciplinaIds.map(String)
+                : Array.isArray(p.disciplinas)
+                  ? p.disciplinas.map((d) => String(d.id ?? d))
+                  : [],
+              professorIds: listaProfsProjeto
+                .map((prof) => String(prof.professorId ?? prof.id ?? ''))
+                .filter(Boolean),
+              alunoIds: [],
               curso:
                 infoCurso?.sigla ||
                 infoCurso?.acronimo ||
                 infoCurso?.nome ||
                 (p.cursoId ? `Curso ${p.cursoId}` : ''),
+              cursoCampus: infoCurso?.campus || infoCurso?.campusNome || '',
+              orientadorNome,
+              autoresNomes,
+              periodo,
+              totalDocumentos: Array.isArray(p.documentos) ? p.documentos.length : 0,
               tipo: ROTULOS_TIPO_GESTAO[tipoBruto] || tipoBruto,
-              status: p.statusProjeto || p.status || '',
+              status: statusBruto,
+              statusRotulo: infoStatus?.rotulo || statusBruto,
+              statusClasse: infoStatus?.classe || statusBruto.toLowerCase().replace(/\s+/g, '-'),
             }
           })
           mudarCursosApi(listaCursos)
@@ -200,7 +260,7 @@ export default function GestaoConteudos({
   const itensPermitidos = itensAtuais.filter(doCurso)
   const resultados = itensPermitidos.filter(
     (item) =>
-      `${item.nome} ${item.codigo || ''} ${item.sigla || item.curso || ''}`
+      `${item.nome} ${item.codigo || ''} ${item.sigla || item.curso || ''} ${item.campus || item.cursoCampus || ''} ${item.autoresNomes || ''} ${item.orientadorNome || ''}`
         .toLocaleLowerCase('pt-BR')
         .includes(busca.trim().toLocaleLowerCase('pt-BR')) &&
       (dominio !== 'disciplinas' ||
@@ -260,16 +320,61 @@ export default function GestaoConteudos({
           if (dados.id) await atualizarDisciplina(token, dados.id, payload)
           else await cadastrarDisciplina(token, payload)
         } else if (dominio === 'projetos') {
+          const mapaTipoProjeto = {
+            TCC: 'TCC',
+            'Projeto integrador': 'PROJETO_INTEGRADOR',
+            'Projeto Integrador': 'PROJETO_INTEGRADOR',
+            Pesquisa: 'PROJETO_PESQUISA',
+            Extensão: 'PROJETO_EXTENSAO',
+            PROJETO_INTEGRADOR: 'PROJETO_INTEGRADOR',
+            PROJETO_PESQUISA: 'PROJETO_PESQUISA',
+            PROJETO_EXTENSAO: 'PROJETO_EXTENSAO',
+          }
           const cursoSelecionado = cursosDisponiveis.find(
             (c) => String(c.id) === String(dados.cursoId || cursoId),
           )
+          const hojeIso = new Date().toISOString().slice(0, 10)
+          const fimPadrao = new Date(Date.now() + 30 * 86400000).toISOString().slice(0, 10)
+          const professoresPayload = (Array.isArray(dados.professorIds) && dados.professorIds.length > 0
+            ? dados.professorIds.map((idProf, idx) => ({
+                professorId: Number(idProf),
+                papel: idx === 0 ? 'ORIENTADOR' : 'PARTICIPANTE',
+              }))
+            : Array.isArray(dados.professores) && dados.professores.length > 0
+              ? dados.professores
+              : [])
+          const autoresSelecionados = (Array.isArray(dados.alunoIds) ? dados.alunoIds : [])
+            .map((idAluno) => alunos.find((a) => String(a.id) === String(idAluno)))
+            .filter(Boolean)
+            .map((a) => ({ nome: a.nome || 'Aluno', email: a.email || 'aluno@portal.ifrn.edu.br' }))
+          const autoresPayload =
+            autoresSelecionados.length > 0
+              ? autoresSelecionados
+              : Array.isArray(dados.autores) && dados.autores.length > 0
+                ? dados.autores.map((a) => ({
+                    nome: a.nome || 'Aluno',
+                    email: a.email || 'aluno@portal.ifrn.edu.br',
+                  }))
+                : [{ nome: 'Aluno Participante', email: 'pjpedro152@gmail.com' }]
+          const disciplinaIdsPayload =
+            Array.isArray(dados.disciplinaIds) && dados.disciplinaIds.length > 0
+              ? dados.disciplinaIds.map(Number)
+              : disciplinasDisponiveis.length > 0
+                ? [Number(disciplinasDisponiveis[0].id)]
+                : [1]
           const payload = {
             nome: dados.nome,
             resumo: dados.resumo || dados.descricao || '',
             descricao: dados.descricao || dados.resumo || '',
-            tipoProjeto: dados.tipoProjeto || dados.tipo || 'TCC',
+            tipoProjeto: mapaTipoProjeto[dados.tipo] || dados.tipoProjeto || 'TCC',
             cursoId: Number(cursoId || dados.cursoId || cursoSelecionado?.id),
             campusId: Number(cursoSelecionado?.campusId || 1),
+            dataInicio: dados.dataInicio || hojeIso,
+            dataFim: dados.dataFim || fimPadrao,
+            disciplinaIds: disciplinaIdsPayload,
+            professores: professoresPayload,
+            autores: autoresPayload,
+            documentos: Array.isArray(dados.documentos) ? dados.documentos : [],
           }
           if (dados.id) await atualizarProjeto(dados.id, payload, token)
           else await cadastrarProjeto(payload, token)
@@ -496,16 +601,45 @@ export default function GestaoConteudos({
             mostrarFiltroCurso={!restritoAoCurso && !cursoId}
           />
         ) : (
-          <div className="gestao-lista-filtros">
-            <label className="gestao-busca">
-              Buscar {configuracao.singular}
-              <input
-                type="search"
-                placeholder="Nome ou curso"
-                value={busca}
-                onChange={(e) => mudarBusca(e.target.value)}
-              />
-            </label>
+          <div className="filtro-disciplinas" role="search" aria-label={`Filtrar ${configuracao.titulo}`}>
+            <div className="filtro-disciplinas__rodape">
+              <div
+                className="filtro-disciplinas__campo filtro-disciplinas__campo--busca"
+                style={{ flex: '1 1 280px', maxWidth: '460px' }}
+              >
+                <label htmlFor={`busca-${dominio}`}>Buscar {configuracao.singular}</label>
+                <div className="filtro-disciplinas__input-wrap">
+                  <Search className="filtro-disciplinas__icone" size={16} aria-hidden="true" />
+                  <input
+                    id={`busca-${dominio}`}
+                    type="search"
+                    placeholder={
+                      dominio === 'projetos'
+                        ? 'Título, curso, autor ou orientador'
+                        : 'Nome, sigla ou campus'
+                    }
+                    value={busca}
+                    onChange={(e) => mudarBusca(e.target.value)}
+                  />
+                </div>
+              </div>
+              <div className="filtro-disciplinas__resumo">
+                <span className="filtro-disciplinas__total">
+                  {resultados.length === itensPermitidos.length
+                    ? `${resultados.length} ${resultados.length === 1 ? configuracao.singular : configuracao.titulo.toLocaleLowerCase('pt-BR')}`
+                    : `${resultados.length} de ${itensPermitidos.length} ${configuracao.titulo.toLocaleLowerCase('pt-BR')}`}
+                </span>
+                {busca.trim() && (
+                  <button
+                    type="button"
+                    className="filtro-disciplinas__limpar"
+                    onClick={() => mudarBusca('')}
+                  >
+                    Limpar busca
+                  </button>
+                )}
+              </div>
+            </div>
           </div>
         )}
         <div
@@ -536,9 +670,12 @@ export default function GestaoConteudos({
                   </>
                 ) : (
                   <>
-                    <th scope="col">{dominio === 'disciplinas' ? 'Matéria' : 'Projeto'}</th>
-                    <th scope="col">{dominio === 'disciplinas' ? 'Código' : 'Tipo'}</th>
-                    <th scope="col">{dominio === 'disciplinas' ? 'Semestre' : 'Status'}</th>
+                    <th scope="col">Projeto</th>
+                    <th scope="col">Curso</th>
+                    <th scope="col">Orientador</th>
+                    <th scope="col">Tipo</th>
+                    <th scope="col">Período</th>
+                    <th scope="col">Situação</th>
                   </>
                 )}
                 <th scope="col">Ações</th>
@@ -557,7 +694,7 @@ export default function GestaoConteudos({
                 const confirmando =
                   exclusao && String(exclusao.identificador || exclusao.id) === chaveItem
                 const tituloExclusao = `titulo-excluir-${dominio}-${chaveItem.replace(/[^a-z0-9_-]/gi, '-')}`
-                const colunasTabela = dominio === 'cursos' ? 7 : dominio === 'disciplinas' ? 6 : 4
+                const colunasTabela = dominio === 'cursos' ? 7 : dominio === 'disciplinas' ? 6 : 7
                 return (
                   <Fragment key={chaveItem}>
                     <tr>
@@ -567,15 +704,27 @@ export default function GestaoConteudos({
                             <span className="gestao-codigo">{item.codigo || '—'}</span>
                             <span>{item.nome}</span>
                           </>
+                        ) : dominio === 'cursos' ? (
+                          <>
+                            {item.nome}
+                            <span>
+                              {[item.sigla || item.acronimo, item.campus]
+                                .filter(Boolean)
+                                .join(' · ')}
+                            </span>
+                          </>
                         ) : (
                           <>
                             {item.nome}
                             <span>
-                              {dominio === 'cursos'
-                                ? [item.sigla || item.acronimo, item.campus]
-                                    .filter(Boolean)
-                                    .join(' · ')
-                                : item.sigla || item.curso}
+                              {[
+                                item.autoresNomes,
+                                item.totalDocumentos > 0
+                                  ? `${item.totalDocumentos} ${item.totalDocumentos === 1 ? 'anexo' : 'anexos'}`
+                                  : '',
+                              ]
+                                .filter(Boolean)
+                                .join(' · ') || item.resumo?.slice(0, 80) || '—'}
                             </span>
                           </>
                         )}
@@ -605,11 +754,20 @@ export default function GestaoConteudos({
                         </>
                       ) : (
                         <>
-                          <td>{item.codigo || item.tipo || '—'}</td>
                           <td>
-                            {item.semestreNumero
-                              ? `${item.semestreNumero}º semestre`
-                              : item.status || '—'}
+                            {[item.curso, item.cursoCampus].filter(Boolean).join(' · ') || '—'}
+                          </td>
+                          <td>{item.orientadorNome || '—'}</td>
+                          <td>{item.tipo || '—'}</td>
+                          <td>{item.periodo || '—'}</td>
+                          <td>
+                            {item.statusRotulo ? (
+                              <span className={`status status--${item.statusClasse}`}>
+                                {item.statusRotulo}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
                           </td>
                         </>
                       )}

@@ -4,7 +4,7 @@ import EtapasSubmissao from '@/shared/componentes/EtapasSubmissao.jsx'
 import { Fragment, useMemo, useState } from 'react'
 import '@/shared/styles/painel-informativo.css'
 import EstadoVazio from '@/shared/componentes/EstadoVazio.jsx'
-import { basePortal } from '../../app/rotas.js'
+import { basePortal, enderecoPrivado } from '../../app/rotas.js'
 import './painel-aluno.css'
 
 const classeStatus = {
@@ -16,53 +16,57 @@ const classeStatus = {
   'Publicação recusada': 'status--recusado',
 }
 
+function normalizarTexto(valor) {
+  return typeof valor === 'string' ? valor.trim().toLocaleLowerCase('pt-BR') : ''
+}
+
+function pertenceAoAluno(submissao, emailAluno, nomeAluno) {
+  if (!emailAluno && !nomeAluno) return false
+  if (emailAluno && normalizarTexto(submissao.email) === emailAluno) return true
+  if (nomeAluno && normalizarTexto(submissao.autor) === nomeAluno) return true
+
+  return (
+    Array.isArray(submissao.autores) &&
+    submissao.autores.some((autor) => {
+      if (typeof autor === 'string') return Boolean(nomeAluno && normalizarTexto(autor) === nomeAluno)
+      return Boolean(
+        (emailAluno && normalizarTexto(autor?.email) === emailAluno) ||
+          (nomeAluno && normalizarTexto(autor?.nome) === nomeAluno),
+      )
+    })
+  )
+}
+
 export default function PaginaPainelAluno({ sessao, submissoes = [] }) {
   const [abertaId, mudarAbertaId] = useState(null)
-  const emailAluno = sessao?.usuario?.email?.toLowerCase() || ''
-  const nomeAluno = sessao?.usuario?.nome?.toLowerCase() || ''
+  const emailAluno = normalizarTexto(sessao?.usuario?.email)
+  const nomeAluno = normalizarTexto(sessao?.usuario?.nome)
 
-  // Exibe projetos onde o aluno é autor principal ou co-autor (integrante)
-  const minhasSubmissoes = useMemo(
-    () =>
-      ordenarSubmissoes(
-        submissoes.filter((s) => {
-          const eAutor =
-            s.autor?.toLowerCase() === nomeAluno ||
-            s.email?.toLowerCase() === emailAluno ||
-            s.autores?.some(
-              (autor) =>
-                typeof autor !== 'string' &&
-                autor?.nome?.toLowerCase() === nomeAluno &&
-                autor?.email?.toLowerCase() === emailAluno,
-            )
-          const eIntegrante =
-            Array.isArray(s.autores) &&
-            s.autores.some((a) => {
-              const nome = typeof a === 'string' ? a : a?.nome || ''
-              const email = typeof a === 'string' ? '' : a?.email || ''
-              return nome.toLowerCase() === nomeAluno || email.toLowerCase() === emailAluno
-            })
-          return eAutor || eIntegrante
-        }),
-      ),
-    [submissoes, emailAluno, nomeAluno],
-  )
+  // Filtra os projetos e acumula os indicadores em uma passada pela lista.
+  const { minhasSubmissoes, totais } = useMemo(() => {
+    const minhas = []
+    const contagem = { total: 0, analise: 0, aprovados: 0, recusados: 0 }
 
-  const totais = useMemo(
-    () => ({
-      total: minhasSubmissoes.length,
-      analise: minhasSubmissoes.filter((s) =>
+    for (const submissao of submissoes) {
+      if (!pertenceAoAluno(submissao, emailAluno, nomeAluno)) continue
+
+      minhas.push(submissao)
+      contagem.total += 1
+      if (
         ['Aguardando Orientador', 'Aprovado pelo orientador', 'Aguardando Coordenação'].includes(
-          s.status,
-        ),
-      ).length,
-      aprovados: minhasSubmissoes.filter((s) => s.status === 'Aprovado').length,
-      recusados: minhasSubmissoes.filter((s) =>
-        ['Recusado pelo orientador', 'Publicação recusada'].includes(s.status),
-      ).length,
-    }),
-    [minhasSubmissoes],
-  )
+          submissao.status,
+        )
+      ) {
+        contagem.analise += 1
+      }
+      if (submissao.status === 'Aprovado') contagem.aprovados += 1
+      if (['Recusado pelo orientador', 'Publicação recusada'].includes(submissao.status)) {
+        contagem.recusados += 1
+      }
+    }
+
+    return { minhasSubmissoes: ordenarSubmissoes(minhas), totais: contagem }
+  }, [submissoes, emailAluno, nomeAluno])
 
   return (
     <main className="limite pagina-painel-aluno" id="conteudo">
@@ -175,6 +179,12 @@ export default function PaginaPainelAluno({ sessao, submissoes = [] }) {
                           </span>
                         </td>
                         <td data-label="Ação" className="tabela-projetos-aluno__col-acao">
+                          <a
+                            className="botao-secundario botao--pequeno"
+                            href={enderecoPrivado(`aluno/submissao/${item.identificador}`)}
+                          >
+                            Ver detalhes
+                          </a>
                           <button
                             type="button"
                             className="painel-aluno__acao"

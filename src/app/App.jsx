@@ -64,6 +64,7 @@ function descobrirPagina(rota) {
     }
   }
   if (rota.startsWith('aluno/')) {
+    if (rota.startsWith('aluno/submissao/')) return 'aluno-painel'
     if (!['aluno/cadastro', 'aluno/painel', 'aluno/perfil'].includes(rota)) return 'perfil-aluno'
   }
   if (['projetos', 'biblioteca'].includes(rota)) return 'projetos'
@@ -87,7 +88,15 @@ function descobrirPagina(rota) {
   return null
 }
 
+const CHAVE_TEMA = 'portal_tema'
+
 function lerTema() {
+  try {
+    const salvo = window.localStorage.getItem(CHAVE_TEMA)
+    if (salvo === 'claro' || salvo === 'escuro') return salvo
+  } catch {
+    // Fallback para preferência do sistema.
+  }
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'escuro' : 'claro'
 }
 
@@ -121,8 +130,14 @@ export default function App() {
       const registro = coordenadores.find((item) =>
         item.professor?.usuario?.id != null && String(item.professor.usuario.id) === String(usuarioCoord),
       )
-      const curso = registro && cursos.find((item) =>
-        item.coordenadorId != null && String(item.coordenadorId) === String(registro.id),
+      const curso = registro && (
+        cursos.find((item) =>
+          item.coordenadorId != null && String(item.coordenadorId) === String(registro.id),
+        ) ||
+        cursos.find((item) =>
+          (registro.cursoId ?? registro.professor?.cursoId) != null &&
+          String(item.id) === String(registro.cursoId ?? registro.professor?.cursoId),
+        )
       )
       mudarVinculo({ token: tokenCoord, curso })
     }).catch(() => {
@@ -186,6 +201,11 @@ export default function App() {
   }, [sessao])
   useEffect(() => {
     document.documentElement.dataset.tema = tema
+    try {
+      window.localStorage.setItem(CHAVE_TEMA, tema)
+    } catch {
+      // Ignora falha de armazenamento.
+    }
   }, [tema])
   useEffect(() => {
     const ehAbaCurso = rota.startsWith('curso/') && rota.split('/').length > 2
@@ -498,7 +518,9 @@ export default function App() {
               ? 'coordenacao/painel'
               : rota
             : pagina === 'aluno-painel'
-              ? 'aluno/painel'
+              ? rota.startsWith('aluno/submissao/')
+                ? rota
+                : 'aluno/painel'
               : rota.startsWith('professor/submissao/') ||
                   ['professor/perfil', 'professor/painel'].includes(rota)
                 ? rota
@@ -537,7 +559,9 @@ export default function App() {
   }, [pagina, rota, sessao])
   const [, identificador, aba] = rotaCurso.split('/')
   const identificadorSubmissao =
-    rota.startsWith('professor/submissao/') || rota.startsWith('coordenacao/submissao/')
+    rota.startsWith('professor/submissao/') ||
+    rota.startsWith('coordenacao/submissao/') ||
+    rota.startsWith('aluno/submissao/')
       ? rota.split('/')[2]
       : ''
   const secaoAtiva =
@@ -641,7 +665,10 @@ export default function App() {
                       ? 'aluno/painel'
                       : `${areaDaSessao}/painel`
                 }
-                usuario={sessao.usuario}
+                usuario={{
+                  ...sessao.usuario,
+                  cursoId: cursoCoord?.id ?? sessao.usuario?.cursoId,
+                }}
                 aoSalvar={(perfil) =>
                   mudarSessao((atual) => ({ ...atual, usuario: { ...atual.usuario, ...perfil } }))
                 }
@@ -671,7 +698,7 @@ export default function App() {
                     item.status,
                 }))}
               />
-            ) : aluno && pagina === 'aluno-painel' ? (
+            ) : aluno && pagina === 'aluno-painel' && !identificadorSubmissao ? (
               <PaginaPainelAluno
                 sessao={sessao}
                 submissoes={listaSubmissoes.map((item) => ({
@@ -699,7 +726,10 @@ export default function App() {
                 key={identificadorSubmissao}
                 item={listaSubmissoes.find((item) => item.identificador === identificadorSubmissao)}
                 tipoUsuario={sessao.tipoUsuario}
-                usuario={sessao.usuario}
+                usuario={{
+                  ...sessao.usuario,
+                  cursoId: cursoCoord?.id ?? sessao.usuario?.cursoId,
+                }}
                 token={sessao.token}
                 cursoId={coordenador ? cursoCoord.id : sessao.usuario.cursoId}
                 decisao={decisoes[identificadorSubmissao]}
@@ -803,10 +833,14 @@ export default function App() {
                     return proxima
                   })
                 }}
+                somenteLeitura={aluno}
               />
             ) : (
               <PaginaProfessor
-                usuario={sessao.usuario}
+                usuario={{
+                  ...sessao.usuario,
+                  cursoId: cursoCoord?.id ?? sessao.usuario?.cursoId,
+                }}
                 submissoes={listaSubmissoes.map((item) => ({
                   ...item,
                   status:

@@ -2,15 +2,31 @@ import { Retrato } from '@/shared/componentes/FotoDaConta.jsx'
 import { useEffect, useState } from 'react'
 import Icone from '@/shared/componentes/Icone.jsx'
 import ItemProjeto from '@/shared/componentes/ItemProjeto.jsx'
+import EstadoErro from '@/shared/componentes/EstadoErro.jsx'
 import { listarCursos } from '@/api/cursos.js'
 import { buscarProjetosPublicados } from '@/pages/projetos/servicos/buscarProjetosPublicados.js'
 import './perfil-publico.css'
+
+function normalizarIdAutor(idAluno) {
+  const id = String(idAluno || '').replace(/^autor-/, '')
+  try {
+    return decodeURIComponent(id)
+  } catch {
+    return id
+  }
+}
+
+function autoresDoProjeto(projeto) {
+  return Array.isArray(projeto?.autoresDetalhados) ? projeto.autoresDetalhados : []
+}
 
 export default function PaginaPerfilAluno({ idAluno, conta }) {
   const [aluno, mudarAluno] = useState(null)
   const [cursoInfo, mudarCursoInfo] = useState(null)
   const [projetosAutor, mudarProjetosAutor] = useState([])
   const [carregando, mudarCarregando] = useState(true)
+  const [erro, mudarErro] = useState('')
+  const [tentativa, mudarTentativa] = useState(0)
 
   useEffect(() => {
     let ativo = true
@@ -18,27 +34,41 @@ export default function PaginaPerfilAluno({ idAluno, conta }) {
 
     async function carregar() {
       mudarCarregando(true)
+      mudarErro('')
       try {
         const [cursos, projetos] = await Promise.all([
           listarCursos(controle.signal).catch(() => []),
-          buscarProjetosPublicados(controle.signal).catch(() => []),
+          buscarProjetosPublicados(controle.signal),
         ])
 
         if (!ativo) return
 
-        const autor = projetos.flatMap((projeto) => projeto.autoresDetalhados)
-          .find((item) => item?.id != null && `autor-${item.id}` === idAluno)
+        const idAutor = normalizarIdAutor(idAluno)
+        const autor = projetos
+          .flatMap(autoresDoProjeto)
+          .find((item) =>
+            [item?.id, item?.alunoId, item?.usuarioId]
+              .filter((id) => id !== undefined && id !== null)
+              .some((id) => String(id) === idAutor),
+          )
         if (!autor) return
-        const email = autor.email?.trim().toLowerCase()
-        const trabalhos = projetos.filter((projeto) => projeto.autoresDetalhados.some((item) =>
-          item?.id === autor.id || (email && item?.email?.trim().toLowerCase() === email),
-        ))
+        const email = autor.email?.trim().toLocaleLowerCase('pt-BR')
+        const trabalhos = projetos.filter((projeto) =>
+          autoresDoProjeto(projeto).some(
+            (item) =>
+              (item?.id != null && String(item.id) === String(autor.id)) ||
+              (email && item?.email?.trim().toLocaleLowerCase('pt-BR') === email),
+          ),
+        )
         mudarAluno(autor)
         mudarProjetosAutor(trabalhos)
         const cursosIds = [...new Set(trabalhos.map((item) => item.cursoId).filter(Boolean))]
         if (cursosIds.length === 1) {
           mudarCursoInfo(cursos.find((item) => String(item.id) === String(cursosIds[0])))
         }
+      } catch (falha) {
+        if (!ativo || falha?.name === 'AbortError' || controle.signal.aborted) return
+        mudarErro(falha?.message || 'Não foi possível carregar o perfil discente agora.')
       } finally {
         if (ativo) mudarCarregando(false)
       }
@@ -49,7 +79,7 @@ export default function PaginaPerfilAluno({ idAluno, conta }) {
       ativo = false
       controle.abort()
     }
-  }, [idAluno])
+  }, [idAluno, tentativa])
 
   useEffect(() => {
     if (aluno?.nome) {
@@ -67,8 +97,30 @@ export default function PaginaPerfilAluno({ idAluno, conta }) {
     )
   }
 
+  if (erro) {
+    return (
+      <main id="conteudo" className="limite pagina-perfil-discente">
+        <EstadoErro
+          titulo="Não foi possível carregar o perfil discente"
+          mensagem={erro}
+          aoTentarNovamente={() => mudarTentativa((valor) => valor + 1)}
+        />
+      </main>
+    )
+  }
+
   if (!aluno) {
-    return <main id="conteudo" className="limite pagina-perfil-discente"><h1>Perfil discente indisponível</h1></main>
+    return (
+      <main id="conteudo" className="limite pagina-perfil-discente">
+        <div className="perfil-publico__status-box" role="status">
+          <h1>Perfil discente indisponível</h1>
+          <p>O perfil não foi encontrado entre as autorias dos projetos publicados.</p>
+          <a className="botao-secundario" href="#projetos">
+            Voltar aos projetos
+          </a>
+        </div>
+      </main>
+    )
   }
   const titular = aluno.email && conta?.email?.toLowerCase() === aluno.email.toLowerCase() ? conta : null
   const inicial = aluno?.nome ? aluno.nome.charAt(0).toUpperCase() : 'A'

@@ -4,6 +4,7 @@ import { basePortal } from '@/app/rotas.js'
 import { listarCursos } from '@/api/cursos.js'
 import { cadastrarAluno } from '@/api/alunos.js'
 import { ErroApi } from '@/api/cliente.js'
+import SeletorCursoPesquisavel from '@/shared/componentes/SeletorCursoPesquisavel.jsx'
 import Icone from '@/shared/componentes/Icone.jsx'
 import '@/pages/acesso/acesso.css'
 import './cadastro-aluno.css'
@@ -289,32 +290,28 @@ export default function PaginaCadastroAluno() {
 
                   <div className="acesso-campo">
                     <label htmlFor="aluno-curso">Curso</label>
-                    <div className="acesso-select">
-                      <select
-                        id="aluno-curso"
-                        value={valores.curso}
-                        onChange={(evento) => alterar('curso', evento.target.value)}
-                        onBlur={() => sairDoCampo('curso')}
-                        disabled={
-                          enviando || carregandoCursos || Boolean(erroCursos) || cursosDoCampus.length === 0
-                        }
-                        aria-invalid={erros.curso ? true : undefined}
-                        aria-describedby={descrever(
-                          erros.curso && 'erro-curso',
-                          erroCursos && 'erro-cursos',
-                        )}
-                      >
-                        <option value="">
-                          {carregandoCursos ? 'Carregando cursos…' : 'Selecione seu curso'}
-                        </option>
-                        {cursosDoCampus.map((curso) => (
-                          <option key={curso.id} value={String(curso.id)}>
-                            {curso.nome}
-                            {curso.sigla ? ` · ${curso.sigla}` : ''}
-                          </option>
-                        ))}
-                      </select>
-                    </div>
+                    <SeletorCursoPesquisavel
+                      id="aluno-curso"
+                      value={valores.curso}
+                      cursos={cursosDoCampus}
+                      required
+                      placeholder={
+                        carregandoCursos ? 'Carregando cursos…' : 'Selecione seu curso'
+                      }
+                      disabled={
+                        enviando ||
+                        carregandoCursos ||
+                        Boolean(erroCursos) ||
+                        cursosDoCampus.length === 0
+                      }
+                      ariaInvalid={erros.curso ? true : undefined}
+                      ariaDescribedBy={descrever(
+                        erros.curso && 'erro-curso',
+                        erroCursos && 'erro-cursos',
+                      )}
+                      aoAlterar={(valor) => alterar('curso', valor)}
+                      aoSair={() => sairDoCampo('curso')}
+                    />
 
                     {erroCursos && (
                       <div id="erro-cursos" className="acesso-erro-carregamento" role="status">
