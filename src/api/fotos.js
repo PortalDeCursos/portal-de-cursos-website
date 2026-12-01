@@ -15,7 +15,11 @@ export async function buscarFotoUsuario(usuarioId, sinal = null, token = null) {
   })
 }
 
-export async function salvarFotoUsuario(usuarioId, arquivo, { atualizar = false, token = null, sinal = null } = {}) {
+export async function salvarFotoUsuario(
+  usuarioId,
+  arquivo,
+  { atualizar = false, token = null, sinal = null } = {},
+) {
   const corpo = new FormData()
   corpo.append('usuarioId', String(usuarioId))
   corpo.append('foto', arquivo)

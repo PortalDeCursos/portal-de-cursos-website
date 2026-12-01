@@ -2,7 +2,6 @@ import { listarProjetos, buscarProjetoPorId } from './projetos.js'
 
 export const VERSAO = ''
 
-// Aliases mantidos para compatibilidade; as chamadas ficam centralizadas em projetos.js.
 export const listarSubmissoes = listarProjetos
 export const buscarSubmissaoPorId = buscarProjetoPorId
 

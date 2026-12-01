@@ -2,6 +2,14 @@ import { ErroApi, pegarBaseApi, chamarApi } from './cliente.js'
 
 export const VERSAO = ''
 
+function normalizarPapel(valor) {
+  if (typeof valor !== 'string' || !valor.trim()) return null
+  return valor
+    .trim()
+    .replace(/^ROLE_/i, '')
+    .toLocaleUpperCase('pt-BR')
+}
+
 export function lerTokenJwt(token) {
   try {
     const partes = token.split('.')
@@ -21,7 +29,7 @@ export function lerTokenJwt(token) {
 
 export async function fazerLogin(email, senha, sinal) {
   if (!email || !senha) {
-    throw new ErroApi('E-mail e senha são obrigatórios para autenticação.', { status: 400 })
+    throw new ErroApi('E-mail e senha s�o obrigat�rios para autentica��o.', { status: 400 })
   }
 
   const base = pegarBaseApi('usuarios', VERSAO)
@@ -38,7 +46,7 @@ export async function fazerLogin(email, senha, sinal) {
   } catch (erro) {
     if (erro.status === 400 || erro.status === 401 || erro.status === 403) {
       throw new ErroApi(
-        erro.message || 'Não foi possível entrar. Confira seu e-mail e sua senha.',
+        erro.message || 'N�o foi poss�vel entrar. Confira seu e-mail e sua senha.',
         {
           status: erro.status,
           dados: erro.dados,
@@ -57,15 +65,17 @@ export async function fazerLogin(email, senha, sinal) {
     !Number.isFinite(resposta.expiracao) ||
     resposta.expiracao <= 0
   ) {
-    throw new ErroApi('Não foi possível entrar na sua conta agora. Tente novamente.', {
+    throw new ErroApi('N�o foi poss�vel entrar na sua conta agora. Tente novamente.', {
       status: 502,
     })
   }
 
-  // Extrai a role primariamente do claim "role" do JWT; fallback para o corpo da resposta
   const payloadJwt = lerTokenJwt(resposta.token)
-  const roleJwt = payloadJwt?.role?.replace(/^ROLE_/, '')
-  const roleFinal = roleJwt || resposta.role || resposta.tipoUsuario || 'ALUNO'
+  const roleFinal =
+    normalizarPapel(payloadJwt?.role) ||
+    normalizarPapel(resposta.role) ||
+    normalizarPapel(resposta.tipoUsuario) ||
+    'ALUNO'
 
   return {
     token: resposta.token,

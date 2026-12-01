@@ -8,11 +8,12 @@ export async function listarDisciplinasPorCurso(cursoId, token, sinal) {
   const query = new URLSearchParams({ cursoId: String(cursoId) })
   const dados = await chamarApi(`${enderecoDisciplinas}?${query}`, {
     metodo: 'GET',
-    publico: true,
+    token,
+    publico: !token,
     sinal,
   })
   if (!Array.isArray(dados))
-    throw new ErroApi('Não foi possível ler a lista de disciplinas. Tente novamente.', {
+    throw new ErroApi('N�o foi poss�vel ler a lista de disciplinas. Tente novamente.', {
       status: 502,
     })
   const semestres = [
@@ -32,7 +33,7 @@ export async function listarDisciplinasPorCurso(cursoId, token, sinal) {
     cursoId: disciplina.cursoId ?? Number(cursoId),
     identificador: String(disciplina.id),
     semestreNumero: semestres.indexOf(disciplina.semestre) + 1,
-    tipo: disciplina.obrigatoria ? 'Obrigatória' : 'Optativa',
+    tipo: disciplina.obrigatoria ? 'Obrigat�ria' : 'Optativa',
   }))
 }
 
@@ -45,11 +46,12 @@ export async function filtrarDisciplinas(filtros = {}, token, sinal) {
   }
   const dados = await chamarApi(`${enderecoDisciplinas}/filtros?${query}`, {
     metodo: 'GET',
-    publico: true,
+    token,
+    publico: !token,
     sinal,
   })
   if (!Array.isArray(dados))
-    throw new ErroApi('Não foi possível ler a lista de disciplinas. Tente novamente.', {
+    throw new ErroApi('N�o foi poss�vel ler a lista de disciplinas. Tente novamente.', {
       status: 502,
     })
   return dados
