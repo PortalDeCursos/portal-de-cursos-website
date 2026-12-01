@@ -28,7 +28,7 @@ export default function EditorRico({
         heading: { levels: [2, 3] },
       }),
       Placeholder.configure({
-        placeholder: placeholder || 'Digite aqui…',
+        placeholder: placeholder || 'Digite aqui.',
       }),
       Markdown.configure({
         html: false,
@@ -48,14 +48,17 @@ export default function EditorRico({
       },
     },
     onUpdate: ({ editor: instancia }) => {
-      const md = instancia.storage.markdown.getMarkdown()
-      aoAlterar(md)
+      const getMarkdown = instancia.storage.markdown?.getMarkdown
+      if (typeof getMarkdown === 'function') {
+        aoAlterar(getMarkdown())
+      }
     },
   })
 
   useEffect(() => {
-    if (!editor) return
-    const atual = editor.storage.markdown.getMarkdown()
+    const markdown = editor?.storage.markdown
+    if (!markdown || typeof markdown.getMarkdown !== 'function') return
+    const atual = markdown.getMarkdown()
     if ((valor || '') !== atual) {
       editor.commands.setContent(valor || '', false)
     }
@@ -77,7 +80,7 @@ export default function EditorRico({
       <div
         className={`editor-rico__caixa${erro || excedeuLimite ? ' editor-rico__caixa--erro' : ''}`}
       >
-        <div className="editor-rico__barra" role="toolbar" aria-label={`Formatação de ${titulo}`}>
+        <div className="editor-rico__barra" role="toolbar" aria-label={`Formata��o de ${titulo}`}>
           <button
             type="button"
             className="editor-rico__botao"
@@ -93,8 +96,8 @@ export default function EditorRico({
             className="editor-rico__botao"
             onClick={() => editor?.chain().focus().toggleItalic().run()}
             aria-pressed={editor?.isActive('italic') || false}
-            aria-label="Itálico"
-            title="Itálico (Ctrl+I)"
+            aria-label="It�lico"
+            title="It�lico (Ctrl+I)"
           >
             <Italic size={15} aria-hidden="true" />
           </button>
@@ -103,8 +106,8 @@ export default function EditorRico({
             className="editor-rico__botao"
             onClick={() => editor?.chain().focus().toggleHeading({ level: 2 }).run()}
             aria-pressed={editor?.isActive('heading', { level: 2 }) || false}
-            aria-label="Subtítulo"
-            title="Subtítulo"
+            aria-label="Subt�tulo"
+            title="Subt�tulo"
           >
             <Heading2 size={15} aria-hidden="true" />
           </button>
@@ -136,8 +139,8 @@ export default function EditorRico({
             className="editor-rico__botao"
             onClick={() => editor?.chain().focus().toggleBlockquote().run()}
             aria-pressed={editor?.isActive('blockquote') || false}
-            aria-label="Citação"
-            title="Citação"
+            aria-label="Cita��o"
+            title="Cita��o"
           >
             <Quote size={15} aria-hidden="true" />
           </button>

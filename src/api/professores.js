@@ -26,12 +26,13 @@ export async function listarProfessores(token, filtros = {}, sinal) {
   const query = parametros.size ? `?${parametros}` : ''
   const dados = await chamarApi(`${base}/professores/buscar${query}`, {
     metodo: 'GET',
-    publico: true,
+    token,
+    publico: !token,
     sinal,
   })
 
   if (!Array.isArray(dados)) {
-    throw new ErroApi('A lista de professores recebida é inválida.', { status: 502 })
+    throw new ErroApi('A lista de professores recebida � inv�lida.', { status: 502 })
   }
 
   return dados.map(formatarPerfilProfessor)

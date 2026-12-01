@@ -32,23 +32,23 @@ export async function listarProjetosAprovados(sinal = null) {
   })
 
   if (!Array.isArray(dados)) {
-    throw new ErroApi('A resposta da listagem de projetos aprovados é inválida.', { status: 502 })
+    throw new ErroApi('A resposta da listagem de projetos aprovados � inv�lida.', { status: 502 })
   }
 
   return dados
 }
 
 export async function listarProjetosEmAnalise(token = null, sinal = null) {
-  void token
   const url = `${pegarUrlBaseProjetos()}/em-analise`
   const dados = await chamarApi(url, {
     metodo: 'GET',
-    publico: true,
+    token,
+    publico: !token,
     sinal,
   })
 
   if (!Array.isArray(dados)) {
-    throw new ErroApi('A resposta da listagem de projetos em análise é inválida.', { status: 502 })
+    throw new ErroApi('A resposta da listagem de projetos em an�lise � inv�lida.', { status: 502 })
   }
 
   return dados
@@ -64,7 +64,7 @@ export async function listarProjetos(token = null, sinal = null) {
   })
 
   if (!Array.isArray(dados)) {
-    throw new ErroApi('A resposta da listagem de projetos é inválida.', { status: 502 })
+    throw new ErroApi('A resposta da listagem de projetos � inv�lida.', { status: 502 })
   }
 
   return dados
@@ -125,7 +125,7 @@ export async function encaminharProjetoParaCoordenacao(id, token = null, sinal =
   }
 
   if (status !== 'ANALISE_PUBLICACAO') {
-    throw new ErroApi('O projeto não pôde ser encaminhado para avaliação da coordenação.', {
+    throw new ErroApi('O projeto n�o p�de ser encaminhado para avalia��o da coordena��o.', {
       status: 409,
     })
   }
@@ -151,11 +151,11 @@ export async function enviarDocumentoProjeto(projetoId, arquivo, token = null, s
 }
 
 export async function listarDocumentosProjeto(projetoId, token = null, sinal = null) {
-  void token
   const url = `${pegarUrlBaseProjetos()}/${encodeURIComponent(projetoId)}/documentos`
   return chamarApi(url, {
     metodo: 'GET',
-    publico: true,
+    token,
+    publico: !token,
     sinal,
   })
 }
@@ -165,10 +165,10 @@ export function pegarUrlDownload(projetoId, documentoId) {
 }
 
 export async function baixarDocumentoBlob(projetoId, documentoId, token = null, sinal = null) {
-  void token
   const url = pegarUrlDownload(projetoId, documentoId)
   const blob = await chamarApi(url, {
-    publico: true,
+    token,
+    publico: !token,
     sinal,
     formatoResposta: 'blob',
     headers: { Accept: 'application/octet-stream' },

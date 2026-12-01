@@ -67,7 +67,6 @@ export async function identificarConta(token, email, sinal) {
   const corresponde = (conta) =>
     typeof conta?.email === 'string' && conta.email.toLowerCase() === email.toLowerCase()
 
-  // Consulta lista de professores para saber se a conta é de professor ou coordenador
   let listaProfessores
   try {
     listaProfessores = await chamarApi(`${base}/professores/buscar`, {
@@ -79,6 +78,7 @@ export async function identificarConta(token, email, sinal) {
     if (falhaProf.status === 401 || falhaProf.status === 403) {
       throw falhaProf
     }
+    if (falhaProf.status !== 404) throw falhaProf
   }
 
   if (Array.isArray(listaProfessores)) {
@@ -105,8 +105,8 @@ export async function identificarConta(token, email, sinal) {
             if (coord.cursoId != null) cursoId = coord.cursoId
           }
         }
-      } catch {
-        // Ignora caso não tenha permissão ou o endpoint falhe
+      } catch (falhaCoord) {
+        if (![401, 403, 404].includes(falhaCoord.status)) throw falhaCoord
       }
       return {
         tipoUsuario,
@@ -123,7 +123,6 @@ export async function identificarConta(token, email, sinal) {
     }
   }
 
-  // Tenta consultar admin
   let listaUsuarios
   try {
     listaUsuarios = await chamarApi(`${base}/admin`, {
@@ -133,8 +132,8 @@ export async function identificarConta(token, email, sinal) {
     })
   } catch (falha) {
     if (falha.status === 401 || falha.status === 403) {
-      // Ignora e tenta perfil de aluno abaixo
-    }
+      listaUsuarios = []
+    } else if (falha.status !== 404) throw falha
   }
 
   if (Array.isArray(listaUsuarios)) {
@@ -151,15 +150,15 @@ export async function identificarConta(token, email, sinal) {
     }
   }
 
-  // Tenta aluno
+  let perfilAluno = null
   try {
-    const perfilAluno = await identificarAluno(token, email, sinal)
-    if (perfilAluno) return perfilAluno
-  } catch {
-    // Aluno não encontrado
+    perfilAluno = await identificarAluno(token, email, sinal)
+  } catch (falhaAluno) {
+    if (falhaAluno.status !== 404) throw falhaAluno
   }
+  if (perfilAluno) return perfilAluno
 
-  throw new ErroApi('Esta conta não possui perfil correspondente cadastrado.', {
+  throw new ErroApi('Esta conta n�o possui perfil correspondente cadastrado.', {
     status: 403,
   })
 }
@@ -179,7 +178,7 @@ export async function identificarAluno(token, email, sinal) {
       )
     : null
   if (!aluno) {
-    throw new ErroApi('Não foi possível localizar o perfil de aluno desta conta.', { status: 404 })
+    throw new ErroApi('N�o foi poss�vel localizar o perfil de aluno desta conta.', { status: 404 })
   }
   return {
     tipoUsuario: 'ALUNO',
