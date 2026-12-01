@@ -15,7 +15,7 @@ const rotulos = {
     LICENCIATURA: 'Licenciatura',
     SUBSEQUENTE: 'Subsequente',
   },
-  modalidade: { PRESENCIAL: 'Presencial', EAD: 'A distância', HIBRIDO: 'Híbrida' },
+  modalidade: { PRESENCIAL: 'Presencial', EAD: 'A dist�ncia', HIBRIDO: 'H�brida' },
   turno: {
     MATUTINO: 'Matutino',
     VESPERTINO: 'Vespertino',
@@ -79,11 +79,11 @@ function prepararDisciplina(disciplina) {
     ...disciplina,
     semestre,
     obrigatoria: Boolean(disciplina.obrigatoria),
-    tipo: disciplina.obrigatoria ? 'Obrigatória' : 'Optativa',
+    tipo: disciplina.obrigatoria ? 'Obrigat�ria' : 'Optativa',
   }
 }
 
-async function buscarTodosCursos(sinal) {
+async function buscarTodosCursos(sinal, token = null) {
   const cursos = []
   let pagina = 0
   let totalPaginas = 1
@@ -94,7 +94,8 @@ async function buscarTodosCursos(sinal) {
       `${enderecoCursos}${separador}page=${pagina}&size=100&sort=nome,asc`,
       {
         metodo: 'GET',
-        publico: true,
+        token,
+        publico: !token,
         sinal,
       },
     )
@@ -104,7 +105,7 @@ async function buscarTodosCursos(sinal) {
       break
     }
     if (!Array.isArray(dados?.content) || !Number.isInteger(dados.totalPages)) {
-      throw new ErroApi('O catálogo recebido está em um formato inválido.', { status: 502 })
+      throw new ErroApi('O cat�logo recebido est� em um formato inv�lido.', { status: 502 })
     }
     cursos.push(...dados.content)
     totalPaginas = dados.totalPages
@@ -123,7 +124,7 @@ export async function buscarCursoPorId(identificador, sinal) {
   const resumo =
     cursos.find((curso) => curso.identificador === identificador) ||
     cursos.find((curso) => gerarSlug(curso.acronimo) === identificador)
-  if (!resumo) throw new ErroApi('Curso não encontrado.', { status: 404 })
+  if (!resumo) throw new ErroApi('Curso n�o encontrado.', { status: 404 })
 
   const idFormatado = encodeURIComponent(resumo.id)
   const separador = enderecoDisciplinas.includes('?') ? '&' : '?'
@@ -143,7 +144,7 @@ export async function buscarCursoPorId(identificador, sinal) {
   ])
 
   if (!Array.isArray(disciplinas)) {
-    throw new ErroApi('A grade recebida está em um formato inválido.', { status: 502 })
+    throw new ErroApi('A grade recebida est� em um formato inv�lido.', { status: 502 })
   }
   return {
     ...(dadosCurso ? prepararCurso(dadosCurso) : resumo),
@@ -152,7 +153,10 @@ export async function buscarCursoPorId(identificador, sinal) {
 }
 
 export function designarCoordenador(token, cursoId, coordenadorId) {
-  return chamarApi(`${enderecoCursos}/${encodeURIComponent(cursoId)}/coordenador/${encodeURIComponent(coordenadorId)}`, { metodo: 'PATCH', token })
+  return chamarApi(
+    `${enderecoCursos}/${encodeURIComponent(cursoId)}/coordenador/${encodeURIComponent(coordenadorId)}`,
+    { metodo: 'PATCH', token },
+  )
 }
 
 export async function cadastrarCurso(token, dados, sinal) {

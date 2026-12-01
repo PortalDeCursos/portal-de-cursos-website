@@ -13,13 +13,19 @@ export async function listarCoordenadores(token, filtros = {}, sinal) {
     parametros.set('cursoId', String(filtros.cursoId))
   }
   const query = parametros.size ? `?${parametros}` : ''
-  return chamarApi(`${urlCoordenadores()}/buscar${query}`, { metodo: 'GET', token, publico: !token, sinal })
+  return chamarApi(`${urlCoordenadores()}/buscar${query}`, {
+    metodo: 'GET',
+    token,
+    publico: !token,
+    sinal,
+  })
 }
 
 export async function buscarCoordenadorPorId(token, id, sinal) {
   return chamarApi(`${urlCoordenadores()}/${encodeURIComponent(id)}`, {
     metodo: 'GET',
-    publico: true,
+    token,
+    publico: !token,
     sinal,
   })
 }

@@ -39,7 +39,7 @@ export function definirSessao(novaSessao) {
       window.localStorage.removeItem(CHAVE_SESSAO)
     }
   } catch {
-    // Mantém somente em memória se o navegador bloquear localStorage.
+    return sessaoAtual
   }
   return sessaoAtual
 }
@@ -49,6 +49,6 @@ export function limparSessao() {
   try {
     window.localStorage.removeItem(CHAVE_SESSAO)
   } catch {
-    // Ignora falha de armazenamento.
+    return
   }
 }

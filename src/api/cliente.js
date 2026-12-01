@@ -4,7 +4,7 @@ import { limparSessao, pegarSessao } from './sessaoMemoria.js'
 
 export class ErroApi extends Error {
   constructor(mensagem, { status = 0, dados = null, causa = null } = {}) {
-    super(mensagem)
+    super(mensagem, causa ? { cause: causa } : undefined)
     this.name = 'ErroApi'
     this.status = status
     this.dados = dados
@@ -35,7 +35,7 @@ async function chamarUmaVez(caminhoCompletoOuRelativo, opcoes = {}) {
     formatoResposta = 'json',
   } = opcoes
 
-  const tokenFinal = publico ? null : token || pegarSessao()?.token || null
+  const tokenFinal = publico ? null : (token ?? pegarSessao()?.token ?? null)
   const multipart = corpo instanceof FormData
   const possuiCorpo = corpo !== null && corpo !== undefined
   const cabecalhos = {
@@ -65,90 +65,98 @@ async function chamarUmaVez(caminhoCompletoOuRelativo, opcoes = {}) {
     }
   }
 
-  let resposta
   try {
-    resposta = await fetch(caminhoCompletoOuRelativo, {
-      method: metodo,
-      headers: cabecalhos,
-      body: possuiCorpo ? (multipart ? corpo : JSON.stringify(corpo)) : undefined,
-      signal: controle.signal,
-      credentials: 'omit',
-      cache: 'no-store',
-    })
-  } catch (falha) {
-    if (sinal?.aborted) {
-      throw falha
+    let resposta
+    try {
+      resposta = await fetch(caminhoCompletoOuRelativo, {
+        method: metodo,
+        headers: cabecalhos,
+        body: possuiCorpo ? (multipart ? corpo : JSON.stringify(corpo)) : undefined,
+        signal: controle.signal,
+        credentials: 'omit',
+        cache: 'no-store',
+      })
+    } catch (falha) {
+      if (sinal?.aborted) throw falha
+      if (expirouTempo) {
+        throw new ErroApi('A opera��o demorou mais que o esperado. Tente novamente.', {
+          status: 408,
+          causa: falha,
+        })
+      }
+      throw new ErroApi('Sem conex�o no momento. Verifique sua internet e tente novamente.', {
+        causa: falha,
+      })
     }
+
+    if (resposta.status === 204) return null
+    if (resposta.ok && formatoResposta === 'blob') return await resposta.blob()
+
+    let dados = null
+    const tipoConteudo = resposta.headers.get('content-type') || ''
+    if (tipoConteudo.toLowerCase().includes('json')) {
+      try {
+        dados = await resposta.json()
+      } catch (falhaJson) {
+        throw new ErroApi('N�o foi poss�vel concluir a a��o agora. Tente novamente.', {
+          status: resposta.status,
+          causa: falhaJson,
+        })
+      }
+    }
+
+    if (!resposta.ok) {
+      if (resposta.status === 401 && tokenFinal) {
+        limparSessao()
+        window.dispatchEvent(new CustomEvent('portal-sessao-expirada'))
+      }
+
+      let mensagem = 'N�o foi poss�vel completar sua solicita��o. Tente novamente.'
+
+      if (typeof dados?.detail === 'string') {
+        mensagem = dados.detail
+      } else if (typeof dados?.title === 'string') {
+        mensagem = dados.title
+      }
+
+      if (dados?.errors && typeof dados.errors === 'object') {
+        const mensagens = Object.values(dados.errors)
+          .flatMap((valor) => (Array.isArray(valor) ? valor : [valor]))
+          .filter((valor) => typeof valor === 'string' && valor.trim())
+        if (mensagens.length) mensagem = mensagens.join('. ')
+      }
+
+      if (resposta.status === 401) {
+        mensagem = tokenFinal
+          ? 'Sua sess�o expirou. Entre novamente.'
+          : 'E-mail ou senha incorretos.'
+      } else if (resposta.status === 403) {
+        mensagem = 'Sua conta n�o tem permiss�o para realizar esta opera��o.'
+      } else if (resposta.status === 404 && !dados?.detail) {
+        mensagem = 'Este item n�o foi encontrado ou foi removido.'
+      } else if (resposta.status === 429) {
+        mensagem = 'Muitas tentativas seguidas. Aguarde alguns instantes.'
+      } else if (resposta.status >= 500 && !dados?.detail) {
+        mensagem = 'Sistema temporariamente indispon�vel. Tente novamente em instantes.'
+      }
+
+      throw new ErroApi(mensagem, { status: resposta.status, dados })
+    }
+
+    return dados
+  } catch (falha) {
+    if (falha instanceof ErroApi || sinal?.aborted) throw falha
     if (expirouTempo) {
-      throw new ErroApi('A operação demorou mais que o esperado. Tente novamente.', {
+      throw new ErroApi('A opera��o demorou mais que o esperado. Tente novamente.', {
         status: 408,
         causa: falha,
       })
     }
-    throw new ErroApi('Sem conexão no momento. Verifique sua internet e tente novamente.', {
+    throw new ErroApi('N�o foi poss�vel concluir a a��o agora. Tente novamente.', {
       causa: falha,
     })
   } finally {
     clearTimeout(temporizador)
-    if (sinal) {
-      sinal.removeEventListener('abort', aoAbortarExterno)
-    }
+    sinal?.removeEventListener('abort', aoAbortarExterno)
   }
-
-  if (resposta.status === 204) {
-    return null
-  }
-
-  if (resposta.ok && formatoResposta === 'blob') return resposta.blob()
-
-  let dados = null
-  const tipoConteudo = resposta.headers.get('content-type') || ''
-  if (tipoConteudo.includes('json')) {
-    try {
-      dados = await resposta.json()
-    } catch (falhaJson) {
-      throw new ErroApi('Não foi possível concluir a ação agora. Tente novamente.', {
-        status: resposta.status,
-        causa: falhaJson,
-      })
-    }
-  }
-
-  if (!resposta.ok) {
-    if (resposta.status === 401 && tokenFinal) {
-      limparSessao()
-      window.dispatchEvent(new CustomEvent('portal-sessao-expirada'))
-    }
-
-    let mensagem = 'Não foi possível completar sua solicitação. Tente novamente.'
-
-    if (dados?.detail && typeof dados.detail === 'string') {
-      mensagem = dados.detail
-    } else if (dados?.title && typeof dados.title === 'string') {
-      mensagem = dados.title
-    }
-
-    if (dados?.errors && typeof dados.errors === 'object' && Object.keys(dados.errors).length > 0) {
-      const msgs = Object.values(dados.errors)
-      mensagem = msgs.join('. ')
-    }
-
-    if (resposta.status === 401) {
-      mensagem = tokenFinal
-        ? 'Sua sessão expirou. Entre novamente.'
-        : 'E-mail ou senha incorretos.'
-    } else if (resposta.status === 403) {
-      mensagem = 'Sua conta não tem permissão para realizar esta operação.'
-    } else if (resposta.status === 404 && !dados?.detail) {
-      mensagem = 'Este item não foi encontrado ou foi removido.'
-    } else if (resposta.status === 429) {
-      mensagem = 'Muitas tentativas seguidas. Aguarde alguns instantes.'
-    } else if (resposta.status >= 500 && !dados?.detail) {
-      mensagem = 'Sistema temporariamente indisponível. Tente novamente em instantes.'
-    }
-
-    throw new ErroApi(mensagem, { status: resposta.status, dados })
-  }
-
-  return dados
 }
