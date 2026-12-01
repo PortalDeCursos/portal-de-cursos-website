@@ -48,14 +48,17 @@ export default function EditorRico({
       },
     },
     onUpdate: ({ editor: instancia }) => {
-      const md = instancia.storage.markdown.getMarkdown()
-      aoAlterar(md)
+      if (instancia.isDestroyed) return
+      const md = instancia.storage.markdown?.getMarkdown()
+      if (md !== undefined) aoAlterar(md)
     },
   })
 
-  useEffect(() => {
-    if (!editor) return
-    const atual = editor.storage.markdown.getMarkdown()
+   useEffect(() => {
+    if (!editor || editor.isDestroyed) return
+    const armazenamento = editor.storage.markdown
+    if (!armazenamento) return
+    const atual = armazenamento.getMarkdown()
     if ((valor || '') !== atual) {
       editor.commands.setContent(valor || '', false)
     }
